@@ -32,7 +32,7 @@ def check(name: str, ok: bool, detail: str) -> None:
 
 def post(path: str, body: dict) -> None:
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", json.dumps(body).encode(), {"content-type": "application/json"})
-    urllib.request.urlopen(request, timeout=600).read()
+    urllib.request.urlopen(request, timeout=300).read()
 
 
 def transcribe(wav: str, **fields: str) -> str:
@@ -42,12 +42,21 @@ def transcribe(wav: str, **fields: str) -> str:
               (FIXTURES / wav).read_bytes(), f"\r\n--{boundary}--\r\n".encode()]
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/audio/transcriptions", b"".join(parts),
                                      {"content-type": f"multipart/form-data; boundary={boundary}"})
-    return json.load(urllib.request.urlopen(request, timeout=600))["text"].strip()
+    return json.load(urllib.request.urlopen(request, timeout=300))["text"].strip()
 
 
 sys.stdout.reconfigure(encoding="utf-8")
-print(subprocess.run([ENGINE, "--version"], capture_output=True, text=True).stdout)
-print(subprocess.run([ENGINE, "devices"], capture_output=True, text=True).stdout)
+def run(*args: str) -> None:
+    started = time.time()
+    try:
+        done = subprocess.run([ENGINE, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        check(" ".join(args), done.returncode == 0, f"{time.time() - started:.1f} s: {done.stdout.strip()} {done.stderr.strip()[-1500:]}")
+    except subprocess.TimeoutExpired as error:
+        check(" ".join(args), False, f"hangs: {error.stdout!r} {error.stderr!r}")
+
+
+run("--version")
+run("devices")
 log = open("engine.log", "wb")
 server = subprocess.Popen([ENGINE, "serve", "--port", str(PORT)], stdout=log, stderr=log)
 try:

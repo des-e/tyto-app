@@ -83,7 +83,7 @@ jobs:
                     - runner: windows-latest
                       triple: x86_64-pc-windows-msvc
                       exe: .exe
-                    - runner: macos-15
+                    - runner: macos-latest
                       triple: aarch64-apple-darwin
                       exe: ""
                     - runner: macos-15-intel
@@ -184,6 +184,7 @@ jobs:
                   python-version: "3.12"
 
             - name: Transcribe
+              timeout-minutes: 25
               shell: bash
               run: python scripts/tyto/check-engine.py out/tyto-engine-${{ matrix.triple }}${{ matrix.exe }} models
 
