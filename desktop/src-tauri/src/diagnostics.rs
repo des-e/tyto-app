@@ -32,5 +32,8 @@ pub fn get_app_info() -> String {
 
 pub fn get_issue_url(logs: String) -> String {
     let extra_info = get_app_info();
-    format!("https://github.com/des-e/tyto/issues/new?title=App+reports+bug&body={}", urlencoding::encode(&format!("{}\n\n{}", extra_info, logs)))
+    format!(
+        "https://github.com/des-e/tyto/issues/new?title=App+reports+bug&body={}",
+        urlencoding::encode(&format!("{}\n\n{}", extra_info, logs))
+    )
 }
