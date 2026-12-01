@@ -25,38 +25,3 @@ task fetch-headers {
 		echo "wrote $name ($version)"
 	}
 }
-
-# Package a built tyto-server binary with ffmpeg: package-release <binary> <goos> <goarch> <out>.
-task package-release binary goos goarch out {
-	if !exists $1 { fail "binary not found: $1" }
-	stage=$ROOT/target/server-package
-	remove $stage
-	mkdir $stage
-
-	name=tyto-server
-	if $2 == windows { name=tyto-server.exe }
-	copy $1 $stage/$name
-	chmod 755 $stage/$name
-
-	url=""
-	if $2 == darwin && $3 == amd64 { url=https://www.osxexperts.net/ffmpeg80intel.zip }
-	else if $2 == darwin && $3 == arm64 { url=https://www.osxexperts.net/ffmpeg80arm.zip }
-	else if $2 == windows && $3 == amd64 { url=https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip }
-	else { fail "unsupported target for ffmpeg URL: $2/$3" }
-
-	download $url $stage/ffmpeg.zip --timeout 180
-	if $2 == windows {
-		extract $stage/ffmpeg.zip $stage --member ffmpeg.exe --strip 2
-		remove $stage/ffmpeg.zip
-		chmod 755 $stage/ffmpeg.exe
-	} else {
-		extract $stage/ffmpeg.zip $stage --member ffmpeg
-		remove $stage/ffmpeg.zip
-		chmod 755 $stage/ffmpeg
-	}
-
-	# The binary and ffmpeg sit at the archive root; Vibe's setup task extracts them by name.
-	archive $stage/ $4
-	remove $stage
-	echo "packaged $4"
-}
