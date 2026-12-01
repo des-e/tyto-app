@@ -51,6 +51,8 @@ export const CONFIG_KEYS = {
 	/** The one-time «Предлагать запись, когда начинается звонок?» on the main screen was answered. */
 	callsQuestionAsked: 'recording.callsQuestionAsked',
 	screenQuality: 'recording.screenQuality',
+	/** The one-time offer to move from Whisper to the default model was answered. */
+	modelOfferAnswered: 'model.offerAnswered',
 
 	// Reading the transcript
 	textAreaDirection: 'transcript.textDirection',

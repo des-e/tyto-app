@@ -1,3 +1,4 @@
+import { DEFAULT_REPLACEMENTS, type Replacement } from '~/lib/tyto/dictionary'
 import { ReactNode, SetStateAction, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { load } from '@tauri-apps/plugin-store'
@@ -172,6 +173,8 @@ export interface ModelOptions {
 	sampling_strategy: 'greedy' | 'beam search'
 	best_of?: number
 	beam_size?: number
+	/** The spellings «Словарь» replaces in the finished text (lib/tyto/dictionary.ts). */
+	replacements?: Replacement[]
 }
 
 const defaultDisplayLanguage = 'en-US'
@@ -189,6 +192,7 @@ export const DEFAULT_MODEL_OPTIONS: ModelOptions = {
 	sampling_strategy: 'beam search' as 'greedy' | 'beam search',
 	best_of: 5,
 	beam_size: 5,
+	replacements: DEFAULT_REPLACEMENTS,
 }
 
 const defaultOptions = {
@@ -237,6 +241,10 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 	const [soundOnFinish, setSoundOnFinish] = usePersisted(CONFIG_KEYS.soundOnFinish, defaultOptions.soundOnFinish)
 	const [focusOnFinish, setFocusOnFinish] = usePersisted(CONFIG_KEYS.focusOnFinish, defaultOptions.focusOnFinish)
 	const [modelOptions, setModelOptions] = usePersisted<ModelOptions>(CONFIG_KEYS.modelOptions, defaultOptions.modelOptions)
+	// Options saved before 0.3.0 have no replacements: give them the built-in ones, once.
+	useEffect(() => {
+		if (!modelOptions.replacements) setModelOptions({ ...modelOptions, replacements: DEFAULT_REPLACEMENTS })
+	}, [modelOptions, setModelOptions])
 	const [ffmpegOptions, setFfmpegOptions] = usePersisted<FfmpegOptions>(CONFIG_KEYS.ffmpegOptions, defaultOptions.ffmpegOptions)
 	const [projectsPath, setProjectsPath] = usePersisted<string | null>(CONFIG_KEYS.projectsPath, null)
 	const [autoExport, setAutoExport] = usePersisted<AutoExportSettings>(CONFIG_KEYS.autoExport, DEFAULT_AUTO_EXPORT)

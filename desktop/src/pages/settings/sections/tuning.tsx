@@ -12,7 +12,7 @@ export function TuningSection({ vm, onOpenAdvanced }: { vm: SettingsViewModel; o
 	const customized =
 		Boolean(ffmpeg.custom_command) ||
 		(Object.keys(DEFAULT_MODEL_OPTIONS) as (keyof typeof DEFAULT_MODEL_OPTIONS)[])
-			.filter((key) => !['lang', 'verbose', 'init_prompt', 'word_timestamps', 'translate'].includes(key))
+			.filter((key) => !['lang', 'verbose', 'init_prompt', 'word_timestamps', 'translate', 'replacements'].includes(key))
 			.some((key) => (options[key] ?? DEFAULT_MODEL_OPTIONS[key]) !== DEFAULT_MODEL_OPTIONS[key])
 
 	return (

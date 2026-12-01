@@ -13,7 +13,7 @@ pub mod transcribe;
 pub mod ui;
 pub mod ytdlp;
 
-pub use transcribe::TranscribeOptions;
+pub use transcribe::{Replacement, TranscribeOptions};
 
 /// Structured error response for Tauri commands
 #[derive(Debug, Serialize, Clone)]

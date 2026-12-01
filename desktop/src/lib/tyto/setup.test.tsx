@@ -68,6 +68,7 @@ beforeEach(() => {
 		setModelMetadata: vi.fn(),
 		setSkippedSetup: vi.fn(),
 		modelMetadata: null,
+		modelOptions: { lang: 'auto' },
 	}
 })
 
@@ -89,18 +90,18 @@ describe('первый запуск: тихий экран', () => {
 		mountPage()
 		await waitFor(() => expect(h.progress).not.toBeNull())
 		act(() => h.progress!({ payload: [0.8 * GB, 1.6 * GB] }))
-		// Половина распознавания речи = 45% всего, когда следом идет модель говорящих.
-		expect(screen.getByRole('heading').textContent).toBe('Tyto готовится · 45%')
-		expect(bar().getAttribute('aria-valuenow')).toBe('45')
+		// Половина распознавания речи = 39% всего, когда следом идет модель говорящих.
+		expect(screen.getByRole('heading').textContent).toBe('Tyto готовится · 39%')
+		expect(bar().getAttribute('aria-valuenow')).toBe('39')
 		expect(screen.getByText(/^Скачиваем модели один раз/)).toBeTruthy()
 	})
 
-	it('после перехода на модель говорящих процент продолжается с 90', async () => {
+	it('после перехода на модель говорящих процент продолжается с 77', async () => {
 		h.downloadModel.mockResolvedValueOnce('/models/main.bin').mockReturnValueOnce(new Promise(() => {}))
 		mountPage()
 		await waitFor(() => expect(h.downloadModel).toHaveBeenCalledTimes(2))
 		act(() => h.progress!({ payload: [20_000_000, 40_000_000] }))
-		await waitFor(() => expect(bar().getAttribute('aria-valuenow')).toBe('95'))
+		await waitFor(() => expect(bar().getAttribute('aria-valuenow')).toBe('89'))
 	})
 
 	it('при выключенных говорящих процент только распознавания', async () => {

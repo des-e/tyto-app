@@ -84,6 +84,7 @@ function WhisperGroup({ vm }: { vm: SettingsViewModel }) {
 						lang: options.lang,
 						verbose: options.verbose,
 						init_prompt: options.init_prompt,
+						replacements: options.replacements,
 						word_timestamps: options.word_timestamps,
 						translate: false,
 					})

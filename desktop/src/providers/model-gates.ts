@@ -78,7 +78,8 @@ export function useModelGates() {
 			try {
 				const ready = await ensureModel({
 					filename: config.vadModelFilename,
-					url: config.vadModelUrl,
+					url: config.vadModel.url,
+					integrity: config.vadModel,
 					title: m.stableTimestamps(),
 					question: m.stableTimestampsConfirm(),
 					downloading: m.downloadingVadModel(),

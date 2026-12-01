@@ -31,7 +31,7 @@ import {
 } from '~/lib/transcripts-store'
 import type { NamedPath, ProjectSource } from '~/lib/types'
 import { ErrorModalContext } from '~/providers/error-modal'
-import { isModelFileUsable, withoutUnsupportedOptions } from '~/lib/model'
+import { ensureVadModel, isModelFileUsable, needsVad, withoutUnsupportedOptions } from '~/lib/model'
 import { type Preference, usePreferenceProvider } from '~/providers/preference'
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
@@ -153,9 +153,7 @@ function nextJobId() {
 
 /** Options shared by every file of a run (diarize / vad model paths). */
 export async function buildSharedOptions(preference: Preference) {
-	const requiresVad = preference.modelMetadata?.capabilities.requires_vad ?? false
-	const needsFolder = preference.diarizeEnabled || preference.stableTimestampsEnabled || requiresVad
-	const modelsFolder = needsFolder ? await invoke<string>('get_models_folder') : null
+	const modelsFolder = preference.diarizeEnabled ? await invoke<string>('get_models_folder') : null
 	const diarizePath = `${modelsFolder}/${config.diarizeModelFilename}`
 	// Speakers are on by default, but the model may never have downloaded (offline setup) or may be gone.
 	// Run without speakers instead of failing the whole transcription.
@@ -166,7 +164,7 @@ export async function buildSharedOptions(preference: Preference) {
 	}
 	return {
 		...(diarize ? { diarize_model: diarizePath } : {}),
-		...(preference.stableTimestampsEnabled || requiresVad ? { vad_model: `${modelsFolder}/${config.vadModelFilename}` } : {}),
+		...(preference.stableTimestampsEnabled || needsVad(preference.modelPath, preference.modelMetadata) ? { vad_model: await ensureVadModel() } : {}),
 		...(preference.stableTimestampsEnabled ? { stable_timestamps: true } : {}),
 	}
 }

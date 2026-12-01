@@ -1167,6 +1167,17 @@ svg.lucide {
 	cursor: pointer;
 }
 
+.tyto-dict-chip[data-open='true'] {
+	border-color: var(--foreground);
+}
+
+.tyto-dict-chip > .tyto-dict-word {
+	display: flex;
+	gap: 6px;
+	width: auto;
+	color: inherit;
+}
+
 .tyto-dict-chip > button:hover {
 	color: var(--foreground);
 	background: var(--tyto-line-active);

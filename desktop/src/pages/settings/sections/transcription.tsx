@@ -7,7 +7,7 @@ import { describeAutoExport } from './auto-export'
 import LanguageInput from '~/components/language-input'
 import { Button } from '~/components/ui/button'
 import { Switch } from '~/components/ui/switch'
-import { parseDictionary, wordsLabel } from '~/lib/tyto/dictionary'
+import { dictionaryEntries, wordsLabel } from '~/lib/tyto/dictionary'
 import { deleteAllTranscripts, listTranscripts, notifyTranscriptsChanged, TRANSCRIPTS_CHANGED_EVENT } from '~/lib/transcripts-store'
 import { ActionRow, SettingsGroup, SettingsRow, type SettingsViewModel } from './shared'
 
@@ -67,7 +67,7 @@ export function TranscriptionSection({
 	onOpenDictionary: () => void
 }) {
 	const autoExport = vm.preference.autoExport
-	const words = parseDictionary(vm.preference.modelOptions.init_prompt)
+	const words = dictionaryEntries(vm.preference.modelOptions.init_prompt, vm.preference.modelOptions.replacements)
 
 	return (
 		<div className="space-y-6">

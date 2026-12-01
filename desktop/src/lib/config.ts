@@ -27,22 +27,9 @@ export interface ModelDownload extends ModelIntegrity {
 	url: string
 }
 
-// TODO: fill in `size` and `sha256` for every entry below from the real published artifacts
-// (`curl -sI <url>` for the length, `shasum -a 256 <file>` for the hash). They are deliberately
-// left unset rather than guessed: a wrong value would reject a perfectly good download.
-export const modelUrls: Record<'default' | 'hebrew', ModelDownload[]> = {
-	default: [
-		{ url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin' },
-		{ url: 'https://huggingface.co/vibe-app/whisper-large-v3-turbo-gguf/resolve/main/ggml-large-v3-turbo.bin' }, // Hugging Face fallback
-		{ url: 'https://github.com/thewh1teagle/vibe/releases/download/model-files-v1.0/ggml-large-v3-turbo.bin' }, // GitHub fallback
-	],
-	hebrew: [{ url: 'https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml/resolve/main/ggml-model.bin' }],
-}
-
-export const embeddingModelFilename = 'wespeaker_en_voxceleb_CAM++.onnx'
-export const segmentModelFilename = 'segmentation-3.0.onnx'
-export const embeddingModelUrl = 'https://github.com/thewh1teagle/vibe/releases/download/v0.0.1/wespeaker_en_voxceleb_CAM++.onnx'
-export const segmentModelUrl = 'https://github.com/thewh1teagle/vibe/releases/download/v0.0.1/segmentation-3.0.onnx'
+/** Models live in their own release of the public page. It is never marked «latest»: the updater reads that one. */
+const MODELS_URL = `${repoURL}/releases/download/models-1`
+export const modelUrl = (file: string) => `${MODELS_URL}/${file}`
 
 /**
  * Diarization runs NVIDIA Sortformer on ggml now, not ONNX Runtime, so this is a GGUF built from
@@ -50,20 +37,26 @@ export const segmentModelUrl = 'https://github.com/thewh1teagle/vibe/releases/do
  * for this model — its speaker-cache compression makes discrete near-tie decisions that quant
  * error can flip, permuting speaker labels mid-stream.
  *
- * Mirrored into the vibe-app org from `nvidia/diar_streaming_sortformer_4spk-v2` (cc-by-4.0).
+ * Converted from `nvidia/diar_streaming_sortformer_4spk-v2` (cc-by-4.0).
  *
  * Anyone upgrading still has the old `.onnx` sitting in their models folder. Nothing reads it any
  * more and it is not a `.gguf`/`.bin`, so it stays invisible to the model listing; the gate simply
  * finds this file missing and offers the download. Deleting the stale 492 MB file is left to them.
  */
 export const diarizeModelFilename = 'diar_streaming_sortformer_4spk-v2.q8_0.gguf'
-export const diarizeModelUrl = 'https://huggingface.co/vibe-app/diar-streaming-sortformer-4spk-v2-gguf/resolve/main/diar_streaming_sortformer_4spk-v2.q8_0.gguf'
+export const diarizeModelUrl = modelUrl(diarizeModelFilename)
 export const diarizeModelIntegrity: ModelIntegrity = {
 	size: 147075776,
 	sha256: '0679cfeb1ce356d0dea9470b31274f4bfc7eb927497d82005483770666da998a',
 }
 export const vadModelFilename = 'ggml-silero-v6.2.0.bin'
-export const vadModelUrl = 'https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin'
+export const vadModel: ModelDownload = {
+	url: modelUrl(vadModelFilename),
+	size: 885098,
+	sha256: '2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987',
+}
+/** Support files of older versions: nothing reads them any more, but they may still lie in the models folder. */
+export const legacyModelFilenames = ['wespeaker_en_voxceleb_CAM++.onnx', 'segmentation-3.0.onnx']
 
 export const llmApiKeyUrl = 'https://console.anthropic.com/settings/keys'
 export const llmDefaultMaxTokens = 8192 // https://docs.anthropic.com/en/docs/about-claude/models

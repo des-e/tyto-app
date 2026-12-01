@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setLocale } from '~/paraglide/runtime.js'
-import { dictionaryRoom, parseDictionary, PROMPT_TOKENS, serializeDictionary, wordTokens, wordsLabel } from './dictionary'
+import { DEFAULT_REPLACEMENTS, dictionaryEntries, dictionaryRoom, parseDictionary, PROMPT_TOKENS, serializeDictionary, withHeard, wordTokens, wordsLabel } from './dictionary'
 
 beforeAll(() => setLocale('ru-RU', { reload: false }))
 
@@ -26,6 +26,32 @@ describe('словарь', () => {
 		expect(room.more).toBeGreaterThan(20)
 		expect(room.more).toBeLessThan(60)
 		expect(dictionaryRoom(Array(120).fill('Электрокардиограмма')).more).toBe(0)
+	})
+
+	it('слова подсказки и слова с вариантами — один список без повторов', () => {
+		const replacements = [
+			{ word: '1С', heard: ['один эс'] },
+			{ word: 'CRM', heard: ['срм'] },
+		]
+		expect(dictionaryEntries('crm, Tyto', replacements)).toEqual([
+			{ word: 'crm', heard: ['срм'] },
+			{ word: 'Tyto', heard: [] },
+			{ word: '1С', heard: ['один эс'] },
+		])
+		expect(dictionaryEntries('', undefined)).toEqual([])
+	})
+
+	it('варианты слова: задать, заменить, убрать', () => {
+		const one = withHeard([], 'Tyto', 'тито, тайто, Тито')
+		expect(one).toEqual([{ word: 'Tyto', heard: ['тито', 'тайто'] }])
+		expect(withHeard(one, 'tyto', '')).toEqual([])
+		expect(withHeard(one, 'CRM', 'срм')).toHaveLength(2)
+	})
+
+	it('встроенные варианты не задевают обычную речь', () => {
+		const heard = DEFAULT_REPLACEMENTS.flatMap((entry) => entry.heard)
+		expect(heard).not.toContain('один с')
+		expect(new Set(heard).size).toBe(heard.length)
 	})
 
 	it('число слов по-русски', () => {

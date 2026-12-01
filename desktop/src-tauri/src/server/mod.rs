@@ -290,6 +290,10 @@ impl ServerProcess {
             }
         }
 
+        if let Some(replacements) = options.replacements.as_ref().filter(|list| !list.is_empty()) {
+            form = form.text("replacements", serde_json::to_string(replacements)?);
+        }
+
         Ok(form)
     }
 

@@ -5,9 +5,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ErrorModalContext } from '~/providers/error-modal'
 import { usePreferenceProvider } from '~/providers/preference'
 import * as utils from '~/lib/model'
-import * as osExt from '@tauri-apps/plugin-os'
 import * as config from '~/lib/config'
-import { ask } from '@tauri-apps/plugin-dialog'
+import { modelToDownload } from '~/lib/tyto/model-catalog'
 import { join } from '@tauri-apps/api/path'
 import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
@@ -48,27 +47,15 @@ export function viewModel() {
 		})
 	}
 
-	async function ensureRequiredVad(metadata: utils.ModelMetadata | null) {
-		if (!metadata?.capabilities.requires_vad) return true
-		const modelsFolder = await invoke<string>('get_models_folder')
-		const vadPath = await join(modelsFolder, config.vadModelFilename)
-		if (await utils.isModelFileUsable(vadPath)) return true
-
-		const confirmed = await ask('This transcription model requires Silero VAD. Download it before selecting the model?', {
-			title: 'Download required VAD model',
-			kind: 'info',
-		})
-		if (!confirmed) return false
-		await invoke('download_model', { url: config.vadModelUrl, path: vadPath })
-		return true
-	}
-
 	async function selectDownloadedModel(modelPath: string) {
 		const metadata = await readModelMetadata(modelPath)
-		if (!(await ensureRequiredVad(metadata))) return false
+		if (metadata?.capabilities.requires_vad) await utils.ensureVadModel()
+		if (metadata) {
+			const lang = utils.languageFor(preference.modelOptions.lang, metadata.capabilities)
+			if (lang !== preference.modelOptions.lang) preference.setModelOptions({ ...preference.modelOptions, lang })
+		}
 		preference.setModelMetadata(metadata)
 		preference.setModelPath(modelPath)
-		return true
 	}
 
 	/**
@@ -102,55 +89,20 @@ export function viewModel() {
 	async function downloadModel() {
 		handleProgressEvenets()
 
-		let lastError = null
-
 		try {
-			let urls: config.ModelDownload[] = []
-
-			// Determine model URLs
-			if (location?.state?.downloadURL) {
-				// A URL the user supplied carries no size or hash, so the backend falls back to the
-				// size and magic-byte checks it runs on every download.
-				urls = [{ url: location.state.downloadURL }]
-				console.log(`[model] Using provided model URL: ${urls[0].url}`)
-			} else {
-				urls = [...config.modelUrls.default]
-				const locale = await osExt.locale()
-				console.log(`[locale] Detected locale: ${locale}`)
-
-				if (locale?.endsWith('-IL')) {
-					console.log(`[model] Prioritizing Hebrew models`)
-					urls.unshift(...config.modelUrls.hebrew)
-				}
+			const source = modelToDownload(location?.state?.downloadURL, location?.state?.replacePath)
+			console.log(`[model] Downloading from: ${source.url}`)
+			// Re-downloading a corrupt model overwrites it in place instead of dropping a
+			// second, randomly named copy next to the broken one.
+			const path = await utils.downloadModel(source, { replacePath: location?.state?.replacePath })
+			if (!path) {
+				console.log('[model] Download cancelled')
+				return
 			}
-
-			// Try downloading from each URL
-			for (const source of urls) {
-				try {
-					console.log(`[model] Attempting to download from: ${source.url}`)
-					// Re-downloading a corrupt model overwrites it in place instead of dropping a
-					// second, randomly named copy next to the broken one.
-					const path = await utils.downloadModel(source, { replacePath: location?.state?.replacePath })
-					if (!path) {
-						console.log('[model] Download cancelled')
-						return
-					}
-					console.log(`[model] Download succeeded: ${path}`)
-					if (!(await selectDownloadedModel(path))) {
-						navigate('/#settings', { replace: true })
-						return
-					}
-					await ensureDiarizeModelOnSetup()
-					if (cancelledRef.current) return
-					navigate('/', { replace: true, state: { disableBack: true } })
-					return
-				} catch (err) {
-					console.error(`[model] Failed to download from ${source.url}:`, err)
-					lastError = err
-				}
-			}
-
-			throw new Error(`All model downloads failed. Last error: ${lastError}`)
+			await selectDownloadedModel(path)
+			await ensureDiarizeModelOnSetup()
+			if (cancelledRef.current) return
+			navigate('/', { replace: true, state: { disableBack: true } })
 		} catch (err) {
 			console.error(`[model] Unhandled error:`, err)
 			setErrorModal?.({ open: true, log: String(err) })

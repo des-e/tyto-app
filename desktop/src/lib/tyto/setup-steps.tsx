@@ -17,8 +17,8 @@ export interface SetupStepsModel {
 	downloadIfOnline: () => void
 }
 
-/** Share of the whole download taken by speech recognition when the speakers model follows (1,6 GB vs ~0,2 GB). */
-const SPEECH_SHARE = 0.9
+/** Share of the whole download taken by speech recognition when the speakers model follows (0,48 GB vs 0,15 GB). */
+const SPEECH_SHARE = 0.77
 
 /** Both models as one percentage: speech recognition first, then the speakers model. */
 export function overallPercent(step: SetupStepsModel['step'], bytes: [number, number] | null, speakersEnabled: boolean): number {

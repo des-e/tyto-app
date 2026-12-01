@@ -1,3 +1,4 @@
+import { preferredModel } from '~/lib/tyto/model-catalog'
 import { invoke } from '@tauri-apps/api/core'
 import { ask, open } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -6,7 +7,6 @@ import { useEffect, useRef, useState } from 'react'
 import { m } from '~/paraglide/messages.js'
 import { toast } from 'sonner'
 import * as clipboard from '@tauri-apps/plugin-clipboard-manager'
-import { join } from '@tauri-apps/api/path'
 import * as config from '~/lib/config'
 import { NamedPath } from '~/lib/types'
 import { getIssueUrl, resetApp } from '~/lib/app'
@@ -19,7 +19,7 @@ import { useNavigate } from 'react-router-dom'
 import { load } from '@tauri-apps/plugin-store'
 import { useStoreValue } from '~/lib/use-store-value'
 import { collectLogs, getPrettyVersion, getVersionNumber } from '~/lib/logs'
-import { cleanupPartialDownloads, isModelFileUsable, listInstalledModels, type InstalledModel, type ModelMetadata } from '~/lib/model'
+import { ensureVadModel, languageFor, cleanupPartialDownloads, listInstalledModels, type InstalledModel, type ModelMetadata } from '~/lib/model'
 import { buildSkill, installSkill, type SkillTarget } from '~/lib/skill'
 
 export interface GpuDevice {
@@ -192,7 +192,7 @@ export function viewModel() {
 		if (!preference.modelPath) {
 			const files = (await listInstalledModels()).filter((model) => model.valid)
 			if (files.length > 0) {
-				preference.setModelPath(files[0].path)
+				preference.setModelPath(preferredModel(files)!.path)
 			}
 		}
 	}
@@ -214,39 +214,20 @@ export function viewModel() {
 
 	async function ensureRequiredVad(metadata: ModelMetadata | null) {
 		if (!metadata?.capabilities.requires_vad) return true
-		const modelsFolder = await invoke<string>('get_models_folder')
-		const vadPath = await join(modelsFolder, config.vadModelFilename)
-		if (await isModelFileUsable(vadPath)) return true
-
-		const confirmed = await ask('This transcription model requires Silero VAD. Download it before selecting the model?', {
-			title: 'Download required VAD model',
-			kind: 'info',
-		})
-		if (!confirmed) return false
-
-		progressToast.setMessage('Downloading Silero VAD model…')
-		progressToast.setOpen(true)
-		progressToast.setProgress(0)
 		try {
-			await invoke('download_model', { url: config.vadModelUrl, path: vadPath })
-			toast.success(m.downloadComplete())
+			await ensureVadModel()
 			return true
-		} finally {
-			progressToast.setOpen(false)
-			progressToast.setProgress(null)
+		} catch (error) {
+			console.error('voice detector download failed:', error)
+			toast.error(String(error))
+			return false
 		}
 	}
 
 	function applyModelLanguage(metadata: ModelMetadata | null) {
 		if (!metadata) return
-		const capabilities = metadata.capabilities
-		const currentLanguage = preference.modelOptions.lang
-		const isSupported = currentLanguage === 'auto' ? capabilities.language_detection : capabilities.languages.includes(currentLanguage)
-		if (isSupported) return
-		preference.setModelOptions({
-			...preference.modelOptions,
-			lang: capabilities.language_detection ? 'auto' : (capabilities.languages[0] ?? 'en'),
-		})
+		const lang = languageFor(preference.modelOptions.lang, metadata.capabilities)
+		if (lang !== preference.modelOptions.lang) preference.setModelOptions({ ...preference.modelOptions, lang })
 	}
 
 	async function selectModel(modelPath: string) {

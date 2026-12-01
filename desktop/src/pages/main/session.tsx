@@ -1,3 +1,4 @@
+import { preferredModel } from '~/lib/tyto/model-catalog'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { webviewWindow } from '@tauri-apps/api'
@@ -373,7 +374,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 					return
 				}
 				if (!preference.modelPath || !models.some((model) => model.path === preference.modelPath)) {
-					preference.setModelPath(models[0].path)
+					preference.setModelPath(preferredModel(models)!.path)
 				}
 			} catch (error) {
 				console.error(error)

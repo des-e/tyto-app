@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import * as pathExt from '@tauri-apps/api/path'
 import * as fsExt from '@tauri-apps/plugin-fs'
-import { diarizeModelFilename, embeddingModelFilename, segmentModelFilename, vadModelFilename, type ModelDownload, type ModelIntegrity } from './config'
+import { diarizeModelFilename, legacyModelFilenames, vadModel, vadModelFilename, type ModelDownload, type ModelIntegrity } from './config'
 import { lsFiles } from './fs'
 import { NamedPath } from './types'
 
@@ -89,7 +89,7 @@ export async function cleanupPartialDownloads(folder?: string): Promise<string[]
  * are never transcription models. The gates that need them address them by exact path, so leaving
  * them out of this listing does not make them look missing.
  */
-const AUXILIARY_MODEL_FILENAMES = [vadModelFilename, diarizeModelFilename, embeddingModelFilename, segmentModelFilename]
+const AUXILIARY_MODEL_FILENAMES = [vadModelFilename, diarizeModelFilename, ...legacyModelFilenames]
 
 export function isAuxiliaryModelFile(filename: string) {
 	return AUXILIARY_MODEL_FILENAMES.some((auxiliary) => auxiliary.toLowerCase() === filename.toLowerCase())
@@ -126,6 +126,29 @@ export async function downloadModel(source: string | ModelDownload, options: Dow
 	const modelPath = options.replacePath ?? (await resolveDownloadPath(url))
 	const result = await invoke<DownloadModelResult>('download_model', { url, path: modelPath, integrity: toIntegrity(integrity) })
 	return result.status === 'completed' ? result.path : null
+}
+
+/**
+ * Whether a model needs the voice detector. Until its metadata is read, a GGUF file is taken to: Whisper
+ * ignores the detector, while GigaAM refuses to run without it.
+ */
+export function needsVad(modelPath: string | null, metadata: ModelMetadata | null) {
+	return metadata?.capabilities.requires_vad ?? (!!modelPath && isGgufModel(modelPath))
+}
+
+/** The path of the voice detector, under a megabyte, downloaded without asking when it is missing. */
+export async function ensureVadModel(): Promise<string> {
+	const path = await pathExt.join(await getModelsFolder(), vadModelFilename)
+	if (!(await isModelFileUsable(path)) && !(await downloadModel(vadModel, { replacePath: path }))) {
+		throw new Error(`The download of ${vadModelFilename} was cancelled`)
+	}
+	return path
+}
+
+/** The language setting, kept when the model knows it, else detection or its first language. */
+export function languageFor(lang: string, { language_detection, languages }: ModelCapabilities) {
+	if (lang === 'auto' ? language_detection : languages.includes(lang)) return lang
+	return language_detection ? 'auto' : (languages[0] ?? 'en')
 }
 
 function toIntegrity(integrity: ModelIntegrity): ModelIntegrity | undefined {

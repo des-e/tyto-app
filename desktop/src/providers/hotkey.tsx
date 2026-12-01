@@ -10,7 +10,7 @@ import { CONFIG_KEYS } from '~/lib/config-keys'
 import { gpuOutOfMemoryBefore } from '~/lib/gpu-memory'
 import { usePersisted } from '~/lib/config-store'
 import { createClient, fillPrompt } from '~/lib/ai'
-import { withoutUnsupportedOptions } from '~/lib/model'
+import { ensureVadModel, needsVad, withoutUnsupportedOptions } from '~/lib/model'
 import { isUserError } from '~/lib/server-errors'
 import * as transcript from '~/lib/transcript'
 import { usePreferenceProvider } from '~/providers/preference'
@@ -188,12 +188,10 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 					noGpu: preferenceRef.current.noGpu || gpuOutOfMemoryBefore(modelPath),
 					unloadTimeoutMinutes: preferenceRef.current.unloadTimeoutMinutes,
 				})
-				const requiresVad = preferenceRef.current.modelMetadata?.capabilities.requires_vad ?? false
-				const modelsFolder = requiresVad ? await invoke<string>('get_models_folder') : null
 				const options = {
 					path,
 					...withoutUnsupportedOptions(preferenceRef.current.modelOptions, preferenceRef.current.modelMetadata?.capabilities),
-					...(requiresVad ? { vad_model: `${modelsFolder}/${config.vadModelFilename}` } : {}),
+					...(needsVad(modelPath, preferenceRef.current.modelMetadata) ? { vad_model: await ensureVadModel() } : {}),
 				}
 				const startedAt = performance.now()
 				const res: transcript.Transcript = await invoke('transcribe', { options })

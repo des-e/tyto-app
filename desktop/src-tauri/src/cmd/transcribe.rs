@@ -31,6 +31,13 @@ impl Default for FfmpegOptions {
     }
 }
 
+/// A dictionary word and the ways a recognizer writes it down instead.
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct Replacement {
+    pub word: String,
+    pub heard: Vec<String>,
+}
+
 #[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct TranscribeOptions {
     pub path: String,
@@ -49,6 +56,7 @@ pub struct TranscribeOptions {
     pub diarize_model: Option<String>,
     pub stable_timestamps: Option<bool>,
     pub vad_model: Option<String>,
+    pub replacements: Option<Vec<Replacement>>,
 }
 
 pub(crate) const SERVER_DIED: &str = "tyto-engine process died during transcription";

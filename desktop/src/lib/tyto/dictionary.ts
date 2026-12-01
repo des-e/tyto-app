@@ -2,9 +2,41 @@ import { m } from '~/paraglide/messages.js'
 import { getLocale } from '~/paraglide/runtime.js'
 
 /**
- * «Словарь» is Whisper's initial prompt seen as a list of words: they are stored there joined with
- * commas, so a prompt written by hand before the dictionary existed opens as words too.
+ * «Словарь» is a list of words with, for each, the ways a model writes it down instead. The words are
+ * Whisper's initial prompt, joined with commas, so a prompt written by hand before the dictionary existed
+ * opens as words too. The other spellings are replaced in the finished text and work with any model.
  */
+
+export interface Replacement {
+	word: string
+	heard: string[]
+}
+
+/**
+ * How GigaAM v4 spells these on real calls. «один с» is left out on purpose: it is also plain Russian.
+ * The check on our recordings is tyto-ai/bakeoff/asr/dictionary.py, with the same list.
+ */
+export const DEFAULT_REPLACEMENTS: Replacement[] = [
+	{ word: '1С', heard: ['один эс', 'один эска', 'один эски', 'один эске', 'один эску', 'один эской'] },
+	{ word: 'CRM', heard: ['срм', 'срмка', 'срмки', 'срмке', 'срмку', 'срмкой', 'сирэм', 'сирм', 'сэрэм', 'си эр эм'] },
+]
+
+const key = (word: string) => word.toLocaleLowerCase()
+
+/** Every word of the dictionary once: those of the prompt, then those that only have replacements. */
+export function dictionaryEntries(prompt: string | undefined | null, replacements: Replacement[] = []): Replacement[] {
+	const heard = new Map(replacements.map((entry) => [key(entry.word), entry.heard]))
+	const words = parseDictionary(prompt)
+	const known = new Set(words.map(key))
+	return [...words.map((word) => ({ word, heard: heard.get(key(word)) ?? [] })), ...replacements.filter((entry) => !known.has(key(entry.word)))]
+}
+
+/** The replacements with the spellings of one word set; none left removes it. */
+export function withHeard(replacements: Replacement[] = [], word: string, text: string): Replacement[] {
+	const heard = parseDictionary(text)
+	const rest = replacements.filter((entry) => key(entry.word) !== key(word))
+	return heard.length ? [...rest, { word, heard }] : rest
+}
 
 /** Whisper reads at most this many prompt tokens (half of its 448-token context). */
 export const PROMPT_TOKENS = 224

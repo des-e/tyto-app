@@ -15,6 +15,7 @@ use crate::server::ServerEvent;
 /// Keys in `app_config.json` holding the user's model settings (`lib/config-keys.ts`).
 const CONFIG_KEY_MODEL_PATH: &str = "model.path";
 const CONFIG_KEY_GPU_DEVICE: &str = "model.gpuDevice";
+const CONFIG_KEY_MODEL_OPTIONS: &str = "transcription.modelOptions";
 const CONFIG_KEY_NO_GPU: &str = "model.noGpu";
 const CONFIG_KEY_UNLOAD_TIMEOUT_MINUTES: &str = "model.unloadTimeoutMinutes";
 
@@ -200,6 +201,7 @@ impl HandoffHandler {
             diarize_model: None,
             stable_timestamps: None,
             vad_model,
+            replacements: settings.replacements,
         };
 
         let start = std::time::Instant::now();
@@ -345,6 +347,8 @@ pub(super) struct ModelSettings {
     gpu_device: Option<i32>,
     unload_timeout_minutes: u32,
     no_gpu: bool,
+    /// The dictionary from the model options, absent until the desktop UI saved it once.
+    replacements: Option<Vec<crate::cmd::Replacement>>,
 }
 
 /// Read the user's model selection out of `app_config.json`.
@@ -382,11 +386,16 @@ pub(super) fn model_settings(app_handle: &tauri::AppHandle) -> Option<ModelSetti
         .map(|value| value as u32)
         .unwrap_or(DEFAULT_UNLOAD_TIMEOUT_MINUTES);
 
+    let replacements = store
+        .get(CONFIG_KEY_MODEL_OPTIONS)
+        .and_then(|options| serde_json::from_value(options.get("replacements")?.clone()).ok());
+
     Some(ModelSettings {
         path,
         gpu_device,
         unload_timeout_minutes,
         no_gpu,
+        replacements,
     })
 }
 
