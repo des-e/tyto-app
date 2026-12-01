@@ -1,0 +1,13 @@
+Programs distributed with Tyto (https://github.com/des-e/tyto)
+
+tyto-engine-*
+  The Tyto engine, MIT. Source: https://github.com/des-e/tyto-app, folder server/. A fork of vibe-server
+  by thewh1teagle (MIT). Contains ggml and whisper.cpp code by the ggml authors (MIT). Texts below.
+
+ffmpeg-*
+  FFmpeg n9.0.3 (commit 76c070aa057b590b75343e848f8b98b03c496572) with x264 (commit
+  b35605ace3ddf7c1a5d67a2eb553f034aef41d55), GNU GPL version 3 or later, unchanged. Both sources are in
+  this release: ffmpeg-source.tar.gz and x264-source.tar.gz; they are built by scripts/tyto/build-ffmpeg.sh
+  of https://github.com/des-e/tyto-app. The Windows build also links zlib (zlib license), libvpl (MIT), the
+  MinGW-w64 runtime and the GCC runtime (GPL 3 with the GCC Runtime Library Exception). Texts below.
+

@@ -1,0 +1,63 @@
+name: Tyto Engine Publish
+
+# Puts the files of a checked Tyto Engine run into a release of des-e/tyto: scripts/tyto/engine-release.txt
+# holds the tag and the run. The release is a draft until someone has looked at it, and never «latest»:
+# the updater reads that one. A published tag is never touched again.
+
+on:
+    push:
+        branches:
+            - plan-1
+        paths:
+            - "scripts/tyto/engine-release.txt"
+
+permissions:
+    contents: read
+    actions: read
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Collect
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  read -r tag run < scripts/tyto/engine-release.txt
+                  echo "TAG=$tag" >> "$GITHUB_ENV"
+                  test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+                  mkdir out src
+                  for t in x86_64-pc-windows-msvc x86_64-apple-darwin aarch64-apple-darwin; do
+                      for p in engine ffmpeg; do gh run download "$run" -n "$p-$t" -D out; done
+                  done
+                  git clone -q --depth 1 -b n9.0.3 https://github.com/FFmpeg/FFmpeg.git src/ffmpeg
+                  git clone -q --depth 1 -b stable https://code.videolan.org/videolan/x264.git src/x264
+                  test "$(git -C src/ffmpeg rev-parse HEAD)" = 76c070aa057b590b75343e848f8b98b03c496572
+                  test "$(git -C src/x264 rev-parse HEAD)" = b35605ace3ddf7c1a5d67a2eb553f034aef41d55
+                  for d in ffmpeg x264; do git -C src/$d archive --format=tar.gz --prefix=$d/ -o "$PWD/out/$d-source.tar.gz" HEAD; done
+                  {
+                      cat scripts/tyto/ENGINE-LICENSES.txt
+                      for f in LICENSE server/LICENSE src/ffmpeg/COPYING.GPLv3 src/x264/COPYING; do echo; echo "==== $f"; cat "$f"; done
+                      for u in ggml-org/ggml/v0.22.0/LICENSE madler/zlib/HEAD/LICENSE intel/libvpl/HEAD/LICENSE; do
+                          echo; echo "==== $u"; curl -sSfL "https://raw.githubusercontent.com/$u"
+                      done
+                  } > out/ENGINE-LICENSES.txt
+                  ls -la out
+                  echo "SUMS-BEGIN"; (cd out && sha256sum tyto-engine-* ffmpeg-*[!z]); echo "SUMS-END"
+
+            - name: Draft release
+              env:
+                  GH_TOKEN: ${{ secrets.TYTO_RELEASE_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  state=$(gh release view "$TAG" -R des-e/tyto --json isDraft --jq .isDraft 2>/dev/null || echo none)
+                  test "$state" != false || { echo "::error::$TAG is already published"; exit 1; }
+                  if [ "$state" = none ]; then
+                      gh release create "$TAG" -R des-e/tyto --draft --prerelease --latest=false --title "Движок Tyto" \
+                          --notes "Движок и ffmpeg, из которых собирается Tyto. Ставить отсюда ничего не нужно: приложение в [последнем релизе](https://github.com/des-e/tyto/releases/latest). Авторы и лицензии: ENGINE-LICENSES.txt."
+                  fi
+                  gh release upload "$TAG" -R des-e/tyto out/* --clobber
