@@ -110,7 +110,9 @@ fn count_audio_tracks(ffmpeg: &Path, input: &Path) -> usize {
 
 fn try_read_native_wav<R: Read + Seek>(reader: &mut R) -> anyhow::Result<Vec<f32>> {
     reader.seek(SeekFrom::Start(0))?;
-    let mut wav = hound::WavReader::new(reader)?;
+    // hound reads two bytes at a time: on a bare file that is a system call per sample,
+    // tens of seconds for an hour of audio.
+    let mut wav = hound::WavReader::new(std::io::BufReader::with_capacity(1 << 20, reader))?;
     let spec = wav.spec();
     if spec.sample_rate != 16_000
         || spec.channels != 1
@@ -135,13 +137,13 @@ fn find_ffmpeg() -> anyhow::Result<PathBuf> {
         return Ok(path);
     }
 
-    if let Ok(path) = std::env::var("VIBE_SERVER_FFMPEG_PATH") {
+    if let Ok(path) = std::env::var("TYTO_SERVER_FFMPEG_PATH") {
         let path = PathBuf::from(path);
         if path.exists() {
             return Ok(path);
         }
         eprintln!(
-            "warning: VIBE_SERVER_FFMPEG_PATH set to {:?} but not found, continuing search",
+            "warning: TYTO_SERVER_FFMPEG_PATH set to {:?} but not found, continuing search",
             path
         );
     }

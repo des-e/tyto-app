@@ -24,12 +24,12 @@ task libs-tag {
 	echo "libraries-ggml-$version-r$revision"
 }
 
-# Print the Windows import library flavor: VIBE_SERVER_WINDOWS_LIB_FLAVOR, or the host toolchain's.
+# Print the Windows import library flavor: TYTO_SERVER_WINDOWS_LIB_FLAVOR, or the host toolchain's.
 task lib-flavor {
 	flavor=$ENV
-	if $OS == windows && env VIBE_SERVER_WINDOWS_LIB_FLAVOR {
-		flavor=$(env VIBE_SERVER_WINDOWS_LIB_FLAVOR)
-		if $flavor != gnu && $flavor != msvc { fail "unsupported VIBE_SERVER_WINDOWS_LIB_FLAVOR: $flavor" }
+	if $OS == windows && env TYTO_SERVER_WINDOWS_LIB_FLAVOR {
+		flavor=$(env TYTO_SERVER_WINDOWS_LIB_FLAVOR)
+		if $flavor != gnu && $flavor != msvc { fail "unsupported TYTO_SERVER_WINDOWS_LIB_FLAVOR: $flavor" }
 	}
 	echo "$flavor"
 }
@@ -113,7 +113,7 @@ task build-libs {
 
 	# AVX2 is compiled into every CPU kernel, so one build cannot also serve a CPU
 	# without it. Build the CPU backend a second time at the AVX baseline (2011+);
-	# stage-cpu-variant suffixes each build's symbols and vibe-server picks one at startup.
+	# stage-cpu-variant suffixes each build's symbols and tyto-server picks one at startup.
 	build_x64=$ROOT/ggml-build-x64
 	if $ARCH == x86_64 {
 		remove $build_x64

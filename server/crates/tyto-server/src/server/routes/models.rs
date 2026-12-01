@@ -40,6 +40,10 @@ pub(in crate::server) async fn model_metadata(Json(request): Json<ModelMetadataR
                 });
         }
 
+        if let Ok(info) = gigaam_rs::Model::metadata(&path) {
+            return Ok(crate::engine::gigaam_capabilities(&info));
+        }
+
         if let Ok(info) = parakeet_rs::Model::metadata(&path) {
             if info.architecture == "parakeet" && info.head_kind == "tdt" && info.variant.contains("v3") {
                 return Ok(crate::engine::EngineCapabilities {

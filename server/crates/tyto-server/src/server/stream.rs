@@ -10,6 +10,7 @@ use whisper_rs::StreamCallbacks;
 
 use crate::cli::AppConfig;
 use crate::server::diarization;
+use crate::server::replace::Replacements;
 use crate::server::transcription::build_options;
 use crate::server::unload_timeout::ModelLease;
 use crate::server::{error, format};
@@ -22,6 +23,7 @@ pub(super) fn stream_transcription(
     stable_timestamps: bool,
     vad_model_path: Option<String>,
     diar_segments: Vec<diarization::Segment>,
+    replacements: Replacements,
 ) -> Result<Response, Box<Response>> {
     if model.ctx.is_none() {
         return Err(Box::new(error(
@@ -47,6 +49,8 @@ pub(super) fn stream_transcription(
     let progress_tx = tx.clone();
     let segment_tx = tx.clone();
     let final_tx = tx.clone();
+    let replacements = Arc::new(replacements);
+    let segment_replacements = Arc::clone(&replacements);
     let segment_diar_segments = diar_segments.clone();
 
     tokio::task::spawn_blocking(move || {
@@ -85,7 +89,7 @@ pub(super) fn stream_transcription(
                         "type": "segment",
                         "start": start,
                         "end": end,
-                        "text": segment.text,
+                        "text": segment_replacements.apply(&segment.text),
                         "no_speech_prob": segment.no_speech_prob,
                     });
                     if let Some(speaker) = format::match_speaker(start, end, &segment_diar_segments) {
@@ -102,7 +106,8 @@ pub(super) fn stream_transcription(
         );
 
         match result {
-            Ok(result) => {
+            Ok(mut result) => {
+                replacements.apply_to(&mut result);
                 let _ = send_event(
                     &tx,
                     serde_json::json!({

@@ -3,8 +3,8 @@
 .DS_Store
 libs/lib/
 models/
-vibe-server
-!vibe-server/
+tyto-server
+!tyto-server/
 ggml-src/
 ggml-build/
 *.tar.gz

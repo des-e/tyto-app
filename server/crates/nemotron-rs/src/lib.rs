@@ -1,4 +1,4 @@
-//! Native Nemotron ASR inference built on vibe-server's shared GGML runtime.
+//! Native Nemotron ASR inference built on tyto-server's shared GGML runtime.
 
 mod decoder;
 mod encoder;

@@ -22,6 +22,10 @@ pub enum Engine {
         model: Box<nemotron_rs::Model>,
         vad: Option<(String, vad_rs::Vad)>,
     },
+    GigaAm {
+        model: Box<gigaam_rs::Model>,
+        vad: Option<(String, vad_rs::Vad)>,
+    },
     Parakeet {
         model: Box<parakeet_rs::Model>,
         vad: Option<(String, vad_rs::Vad)>,
@@ -30,11 +34,17 @@ pub enum Engine {
 
 impl Engine {
     pub fn requires_vad(&self) -> bool {
-        matches!(self, Self::Nemotron { .. } | Self::Parakeet { .. })
+        matches!(self, Self::Nemotron { .. } | Self::Parakeet { .. } | Self::GigaAm { .. })
     }
 
     pub fn load(path: &str, options: ContextOptions) -> anyhow::Result<Self> {
         if path.ends_with(".gguf") {
+            if gigaam_rs::Model::metadata(path).is_ok() {
+                return Ok(Self::GigaAm {
+                    model: Box::new(gigaam_rs::Model::load(path, options.gpu_device, options.no_gpu)?),
+                    vad: None,
+                });
+            }
             if let Ok(info) = parakeet_rs::Model::metadata(path) {
                 if info.architecture == "parakeet" && info.variant.contains("v3") {
                     return Ok(Self::Parakeet {
@@ -45,7 +55,8 @@ impl Engine {
             }
             // A GGUF file is never a whisper model, so report why the GGUF
             // engines rejected it instead of handing it to whisper.cpp.
-            let model = nemotron_rs::Model::load(path).context("GGUF file could not be loaded as Parakeet or Nemotron")?;
+            let model =
+                nemotron_rs::Model::load(path).context("GGUF file could not be loaded as GigaAM, Parakeet or Nemotron")?;
             return Ok(Self::Nemotron {
                 model: Box::new(model),
                 vad: None,
@@ -109,6 +120,14 @@ impl Engine {
                     .context("Parakeet inference failed")?;
                 Ok(TranscribeResult {
                     segments: result.segments.iter().filter_map(parakeet_segment).collect(),
+                })
+            }
+            Self::GigaAm { model, vad } => {
+                let language = gigaam_language(&options)?;
+                let vad = gigaam_vad(vad, options.vad_model_path.as_deref())?;
+                let result = model.transcribe(vad, samples, &language).context("GigaAM inference failed")?;
+                Ok(TranscribeResult {
+                    segments: result.segments.iter().map(gigaam_segment).collect(),
                 })
             }
         }
@@ -206,6 +225,36 @@ impl Engine {
                     segments: result.segments.iter().filter_map(parakeet_segment).collect(),
                 })
             }
+            Self::GigaAm { model, vad } => {
+                let language = gigaam_language(&options)?;
+                let vad = gigaam_vad(vad, options.vad_model_path.as_deref())?;
+                let StreamCallbacks {
+                    mut on_progress,
+                    mut on_segment,
+                    mut should_abort,
+                } = callbacks;
+                let result = model
+                    .transcribe_with(
+                        vad,
+                        samples,
+                        &language,
+                        || should_abort.as_mut().is_some_and(|callback| callback()),
+                        |transcription| {
+                            if let Some(callback) = on_segment.as_mut() {
+                                callback(gigaam_segment(transcription));
+                            }
+                        },
+                        |progress| {
+                            if let Some(callback) = on_progress.as_mut() {
+                                callback(progress);
+                            }
+                        },
+                    )
+                    .context("GigaAM inference failed")?;
+                Ok(TranscribeResult {
+                    segments: result.segments.iter().map(gigaam_segment).collect(),
+                })
+            }
         }
     }
 
@@ -222,6 +271,7 @@ impl Engine {
                 timestamps: true,
                 text_prompts: false,
             },
+            Self::GigaAm { model, .. } => gigaam_capabilities(model.info()),
             Self::Parakeet { model, .. } => EngineCapabilities {
                 engine: "parakeet".to_string(),
                 requires_vad: true,
@@ -246,6 +296,51 @@ pub fn whisper_capabilities() -> EngineCapabilities {
         translation: true,
         timestamps: true,
         text_prompts: true,
+    }
+}
+
+pub fn gigaam_capabilities(info: &gigaam_rs::ModelInfo) -> EngineCapabilities {
+    EngineCapabilities {
+        engine: "gigaam".to_string(),
+        requires_vad: true,
+        languages: info.languages.clone(),
+        language_detection: info.language_detection,
+        streaming: false,
+        translation: false,
+        timestamps: true,
+        text_prompts: false,
+    }
+}
+
+fn gigaam_language(options: &TranscribeOptions) -> anyhow::Result<String> {
+    if options.translate {
+        bail!("GigaAM does not support translation");
+    }
+    if options.prompt.is_some() {
+        bail!("GigaAM does not support text prompts");
+    }
+    if options.detect_language {
+        return Ok("auto".to_string());
+    }
+    Ok(options.language.clone().unwrap_or_else(|| "ru".to_string()))
+}
+
+fn gigaam_vad<'a>(cached: &'a mut Option<(String, vad_rs::Vad)>, path: Option<&str>) -> anyhow::Result<&'a mut vad_rs::Vad> {
+    let path = path.context("vad_model_path is required for GigaAM")?;
+    if cached.as_ref().is_none_or(|(cached_path, _)| cached_path != path) {
+        *cached = Some((path.to_owned(), vad_rs::Vad::new(path, gigaam_rs::vad_options())?));
+    }
+    Ok(&mut cached.as_mut().expect("VAD initialized").1)
+}
+
+fn gigaam_segment(transcription: &gigaam_rs::Transcription) -> Segment {
+    let frame = |index: usize| index as i64 * gigaam_rs::FRAME_CENTISECONDS;
+    Segment {
+        start: transcription.tokens.first().map_or(0, |token| frame(token.frame)),
+        end: transcription.tokens.last().map_or(0, |token| frame(token.frame + 1)),
+        // Plain text is the segments joined as they are, so each starts with a space, as Whisper's do.
+        text: format!(" {}", transcription.text),
+        no_speech_prob: 0.0,
     }
 }
 

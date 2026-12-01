@@ -1,9 +1,10 @@
 [workspace]
 members = [
     "crates/diarize-rs",
+    "crates/gigaam-rs",
     "crates/nemotron-rs",
     "crates/parakeet-rs",
-    "crates/vibe-server",
+    "crates/tyto-server",
     "crates/vad-rs",
     "crates/ggml-rs-sys",
     "crates/whisper-rs",

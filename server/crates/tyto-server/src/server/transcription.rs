@@ -9,6 +9,7 @@ use crate::audio;
 use crate::cli::AppConfig;
 use crate::server::diarization;
 use crate::server::form::FormValues;
+use crate::server::replace::Replacements;
 use crate::server::stream::stream_transcription;
 use crate::server::unload_timeout::ModelLease;
 use crate::server::{error, format, TextResponse};
@@ -35,6 +36,13 @@ pub(super) async fn transcribe(
             values.str_or("response_format", "json").to_string(),
         )
     };
+    let replacements = Replacements::parse(form.get("replacements").map(String::as_str)).map_err(|err| {
+        error(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            &format!("invalid 'replacements': {err}"),
+        )
+    })?;
     let audio_options = audio::ReadOptions {
         enhance_audio,
         verbose: config.verbose(),
@@ -60,8 +68,17 @@ pub(super) async fn transcribe(
     }
 
     if stream {
-        return stream_transcription(config, model, samples, form, stable_timestamps, vad_model_path, diar_segments)
-            .map_err(|err| *err);
+        return stream_transcription(
+            config,
+            model,
+            samples,
+            form,
+            stable_timestamps,
+            vad_model_path,
+            diar_segments,
+            replacements,
+        )
+        .map_err(|err| *err);
     }
 
     let verbose = config.verbose();
@@ -79,7 +96,7 @@ pub(super) async fn transcribe(
     }
 
     let opts = build_options(&form, verbose, stable_timestamps, vad_model_path);
-    let result = ctx.transcribe(&samples, opts).map_err(|err| {
+    let mut result = ctx.transcribe(&samples, opts).map_err(|err| {
         tracing::error!(samples = samples.len(), "transcription failed: {err:#}");
         error(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -88,6 +105,7 @@ pub(super) async fn transcribe(
         )
     })?;
 
+    replacements.apply_to(&mut result);
     Ok(format_response(&response_format, &result, &diar_segments))
 }
 

@@ -20,10 +20,10 @@ task server-build target=$TRIPLE {
     if $1 contains windows { exe=.exe }
     cd server
     chore fetch-libs
-    cargo build -p vibe-server --release
+    cargo build -p tyto-server --release
     cd $ROOT
     mkdir $bin
-    copy server/target/release/vibe-server$exe $bin/tyto-engine-$1$exe
+    copy server/target/release/tyto-server$exe $bin/tyto-engine-$1$exe
     chmod 755 $bin/tyto-engine-$1$exe
     echo "built tyto-engine-$1 from server/"
 }

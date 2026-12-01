@@ -13,8 +13,9 @@ use ggml_rs_sys as sys;
 
 use crate::model::{Model, Tensor};
 
-/// whisper.cpp's `whisper_vad_default_context_params().n_threads`.
-const N_THREADS: i32 = 4;
+/// whisper.cpp asks for 4, but the graph covers 32 ms of audio: waking and joining
+/// threads for every window costs far more than the work they share.
+const N_THREADS: i32 = 1;
 
 pub(crate) struct Silero {
     model: Model,

@@ -33,7 +33,7 @@ impl CpuVariant {
         }
     }
 
-    /// The value the engine reads from `VIBE_SERVER_CPU_VARIANT`; `None` leaves detection alone.
+    /// The value the engine reads from `TYTO_SERVER_CPU_VARIANT`; `None` leaves detection alone.
     pub fn env_value(self) -> Option<&'static str> {
         match self {
             Self::Auto => None,

@@ -1,5 +1,5 @@
 [package]
-name = "vibe-server"
+name = "tyto-server"
 version = "0.6.3"
 edition.workspace = true
 license.workspace = true
@@ -7,12 +7,13 @@ repository.workspace = true
 description = "Rust CLI and server for local transcription on the GGML runtime"
 
 [[bin]]
-name = "vibe-server"
+name = "tyto-server"
 path = "src/main.rs"
 
 [dependencies]
 whisper-rs = { path = "../whisper-rs", features = ["ffi"] }
 nemotron-rs = { path = "../nemotron-rs" }
+gigaam-rs = { path = "../gigaam-rs" }
 parakeet-rs = { path = "../parakeet-rs" }
 vad-rs = { path = "../vad-rs" }
 diarize-rs = { path = "../diarize-rs", optional = true }

@@ -153,7 +153,7 @@ impl ServerProcess {
         cmd.args(["serve", "--port", "0"])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .env("VIBE_SERVER_UNLOAD_TIMEOUT", unload_timeout)
+            .env("TYTO_SERVER_UNLOAD_TIMEOUT", unload_timeout)
             // ggml_print_backtrace forks gdb/lldb on abort, which can hang the
             // dying child and produces nothing useful in a shipped build.
             .env("GGML_NO_BACKTRACE", "1");
@@ -164,11 +164,11 @@ impl ServerProcess {
         }
 
         if let Some(ffmpeg) = ffmpeg_path {
-            tracing::debug!("setting VIBE_SERVER_FFMPEG_PATH={}", ffmpeg.display());
-            cmd.env("VIBE_SERVER_FFMPEG_PATH", ffmpeg);
+            tracing::debug!("setting TYTO_SERVER_FFMPEG_PATH={}", ffmpeg.display());
+            cmd.env("TYTO_SERVER_FFMPEG_PATH", ffmpeg);
         }
         if let Some(value) = cpu_variant.env_value() {
-            cmd.env("VIBE_SERVER_CPU_VARIANT", value);
+            cmd.env("TYTO_SERVER_CPU_VARIANT", value);
         }
         #[cfg(target_os = "windows")]
         {

@@ -16,7 +16,7 @@ Vibe is a desktop transcription app built with **Tauri** (Rust + TypeScript fron
 ### Server (`server/`)
 
 - **Language**: Rust on ggml (`whisper-rs`, `parakeet-rs`, `nemotron-rs`, `vad-rs`, `diarize-rs`)
-- **Location**: `server/` in this repository, its own Cargo workspace; crate and binary `vibe-server`
+- **Location**: `server/` in this repository, its own Cargo workspace; crate and binary `tyto-server`
 - **Purpose**: single local process for audio transcription, model loading, streaming, and diarization, behind an OpenAI-compatible HTTP API
 - Bundled as the `tyto-engine` sidecar with the desktop app (`tyto-engine` is the upstream `vibe-server` binary, renamed when bundled)
 - Diarization is in-process via `diarize-rs`; Vibe does not bundle or spawn a separate binary
@@ -26,7 +26,7 @@ Vibe is a desktop transcription app built with **Tauri** (Rust + TypeScript fron
 ### FFmpeg Helper
 
 - macOS and Windows builds also bundle `ffmpeg` from the server release archives
-- Vibe passes its path to the server with `VIBE_SERVER_FFMPEG_PATH`
+- Vibe passes its path to the server with `TYTO_SERVER_FFMPEG_PATH`
 
 ### Build Flow
 

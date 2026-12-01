@@ -1,6 +1,7 @@
 mod diarization;
 mod form;
 pub(crate) mod format;
+mod replace;
 mod routes;
 mod stream;
 mod transcription;
@@ -110,7 +111,7 @@ impl ServerState {
         format::VerboseJson,
         format::VerboseSegment
     )),
-    tags((name = "vibe-server", description = "vibe-server transcription server"))
+    tags((name = "tyto-server", description = "tyto-server transcription server"))
 )]
 struct ApiDoc;
 

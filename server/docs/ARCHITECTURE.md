@@ -1,24 +1,24 @@
-# vibe-server Architecture 🧩
+# tyto-server Architecture 🧩
 
-This document describes how vibe-server is structured internally and how the runtime behaves.
+This document describes how tyto-server is structured internally and how the runtime behaves.
 
-vibe-server is intentionally simple: one process, one model, one transcription at a time.
+tyto-server is intentionally simple: one process, one model, one transcription at a time.
 
 ---
 
 ## Overview
 
-vibe-server is a single-process Rust binary with two operating modes:
+tyto-server is a single-process Rust binary with two operating modes:
 
-- `vibe-server transcribe <model.bin> <audio>`  
+- `tyto-server transcribe <model.bin> <audio>`  
   One-shot local transcription, no server.
 
-- `vibe-server serve [model.bin] --port <n>`  
+- `tyto-server serve [model.bin] --port <n>`  
   Long-running HTTP runner with an OpenAI-compatible API.
 
 The server follows a **runner model**, not a shared service model:
 
-- one owner process spawns vibe-server
+- one owner process spawns tyto-server
 - the owner manages lifecycle
 - communication happens over local HTTP
 
@@ -30,13 +30,13 @@ This keeps ownership, shutdown, and scaling explicit and predictable.
 
 High-level layout of the codebase:
 
-- `crates/vibe-server/src/cli.rs`  
+- `crates/tyto-server/src/cli.rs`  
   CLI entrypoints:
     - `transcribe`
     - `serve`
     - `pull`
 
-- `crates/vibe-server/src/audio.rs`  
+- `crates/tyto-server/src/audio.rs`  
   Audio decoding and normalization:
     - Converts input to `16kHz` mono `float32`
     - Fallback to `ffmpeg` for all other formats
@@ -51,7 +51,7 @@ High-level layout of the codebase:
 - `crates/diarize-rs`  
   In-process Sortformer diarization.
 
-- `crates/vibe-server/src/server`  
+- `crates/tyto-server/src/server`  
   HTTP layer:
     - routing
     - model lifecycle
@@ -65,7 +65,7 @@ High-level layout of the codebase:
 1. `server::serve` binds a TCP port
     - `--port 0` is supported for auto-assigned ports
 
-2. Once bound, vibe-server prints exactly one machine-readable line to stdout:
+2. Once bound, tyto-server prints exactly one machine-readable line to stdout:
 
 ```json
 { "status": "ready", "port": 52341 }
@@ -78,7 +78,7 @@ High-level layout of the codebase:
     - unload model by dropping the whisper context
     - exit cleanly
 
-This design makes vibe-server easy to supervise from another process.
+This design makes tyto-server easy to supervise from another process.
 
 ---
 
@@ -179,7 +179,7 @@ Effective behavior:
 
 Scaling is explicit and process-level:
 
-- run multiple vibe-server instances if needed
+- run multiple tyto-server instances if needed
 
 ---
 
@@ -190,14 +190,14 @@ Scaling is explicit and process-level:
 - Headers fetched to `libs/include` (checked in)
 - Rust binary links against platform whisper / ggml libs
 - Release packaging bundles:
-    - `vibe-server`
+    - `tyto-server`
     - `ffmpeg` binary (when applicable)
 
 ---
 
 ## Current Boundaries 🚧
 
-vibe-server intentionally does **not** include:
+tyto-server intentionally does **not** include:
 
 - authentication or multi-tenant logic
 - internal job queues or async job IDs
@@ -206,4 +206,4 @@ vibe-server intentionally does **not** include:
 
 Integrations are expected to happen over HTTP.
 
-This keeps vibe-server small, predictable, and easy to embed.
+This keeps tyto-server small, predictable, and easy to embed.
