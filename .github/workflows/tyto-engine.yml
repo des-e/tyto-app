@@ -1,0 +1,262 @@
+name: Tyto Engine
+
+# The engine (server/, stored as tyto-engine) and ffmpeg, both from source, for the
+# three platforms Tyto ships. Nothing is published from here: the result is an artifact.
+
+on:
+    push:
+        branches:
+            - plan-1
+        paths:
+            - "server/**"
+            - "scripts/tyto/build-ffmpeg.sh"
+            - "scripts/tyto/check-engine.py"
+            - ".github/workflows/tyto-engine.yml"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    GIGAAM_REV: 180301a192bb45bc2b2ca122e0d4aab24ffe7a96
+
+jobs:
+    # The GGUF the app downloads, made from Sber's checkpoint: the hash is the one in model-catalog.ts.
+    model:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-python@v5
+              with:
+                  python-version: "3.12"
+
+            - name: Model cache
+              id: cache
+              uses: actions/cache@v4
+              with:
+                  path: models
+                  key: models-${{ env.GIGAAM_REV }}-${{ hashFiles('server/crates/gigaam-rs/scripts/export.py') }}
+
+            - name: Fetch and convert
+              if: steps.cache.outputs.cache-hit != 'true'
+              run: |
+                  set -euo pipefail
+                  pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+                  pip install -q safetensors sentencepiece gguf numpy
+                  mkdir src models
+                  for f in config.json e2e_tokenizer.model model.safetensors; do
+                      curl -sSfL --retry 5 -o "src/$f" "https://huggingface.co/ai-sage/GigaAM-v4/resolve/$GIGAAM_REV/$f"
+                  done
+                  python server/crates/gigaam-rs/scripts/export.py src models/gigaam-v4-e2e-rnnt-f16.gguf f16
+                  curl -sSfL --retry 5 -o models/ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+                  curl -sSfL --retry 5 -o models/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+
+            - name: Hashes
+              run: |
+                  cd models
+                  sha256sum *
+                  for f in gigaam-v4-e2e-rnnt-f16.gguf ggml-silero-v6.2.0.bin; do
+                      sum=$(sha256sum "$f" | cut -d' ' -f1)
+                      grep -rq "$sum" ../desktop/src/lib || echo "::warning::$f is not the file the app expects"
+                  done
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: models
+                  path: models
+                  retention-days: 5
+                  compression-level: 0
+
+    engine:
+        needs: model
+        timeout-minutes: 120
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runner: windows-latest
+                      triple: x86_64-pc-windows-msvc
+                      exe: .exe
+                    - runner: macos-15
+                      triple: aarch64-apple-darwin
+                      exe: ""
+                    - runner: macos-15-intel
+                      triple: x86_64-apple-darwin
+                      exe: ""
+                      cargo_flags: --no-default-features
+        runs-on: ${{ matrix.runner }}
+        env:
+            # A git checkout with CRLF breaks `git apply` of the ggml patches.
+            TYTO_SERVER_WINDOWS_LIB_FLAVOR: msvc
+            MACOSX_DEPLOYMENT_TARGET: "12.0"
+        steps:
+            - name: Keep line endings
+              run: git config --global core.autocrlf false
+
+            - uses: actions/checkout@v4
+
+            - name: setup chore
+              uses: getchore/setup-chore@v1
+              with:
+                  version: v1.6.0
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - name: ggml cache
+              id: ggml
+              uses: actions/cache@v4
+              with:
+                  path: server/libs/lib
+                  key: ggml-${{ matrix.triple }}-${{ hashFiles('server/libs/ggml-version', 'server/libs/revision', 'server/libs/libs.chore', 'server/libs/patches/*') }}
+
+            # Vulkan headers and glslc, for the shaders; the loader is opened at runtime.
+            - name: Vulkan SDK and LLVM (Windows)
+              if: runner.os == 'Windows' && steps.ggml.outputs.cache-hit != 'true'
+              shell: pwsh
+              run: |
+                  choco install vulkan-sdk llvm -y --no-progress
+                  $sdk = Get-ChildItem "C:\VulkanSDK" -Directory | Sort-Object Name -Descending | Select-Object -First 1
+                  if (-not $sdk) { throw "no Vulkan SDK under C:\VulkanSDK" }
+                  "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+                  "$($sdk.FullName)\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+                  "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+            - name: LLVM (macOS Intel)
+              if: runner.os == 'macOS' && runner.arch == 'X64' && steps.ggml.outputs.cache-hit != 'true'
+              run: |
+                  brew install llvm
+                  echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+            - name: Build ggml
+              if: steps.ggml.outputs.cache-hit != 'true'
+              shell: bash
+              working-directory: server
+              run: |
+                  chore build-libs
+                  mkdir -p libs/lib
+                  cp ggml-build/pkg/lib/* libs/lib/
+                  ls -la libs/lib
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: server
+
+            - name: Test
+              shell: bash
+              working-directory: server
+              run: cargo test --release -p gigaam-rs -p vad-rs -p tyto-server ${{ matrix.cargo_flags }}
+
+            - name: Build
+              shell: bash
+              working-directory: server
+              run: |
+                  TYTO_SERVER_VERSION=$(cat ../.server-version) TYTO_SERVER_COMMIT=$GITHUB_SHA \
+                      cargo build -p tyto-server --release ${{ matrix.cargo_flags }}
+                  mkdir -p ../out
+                  cp target/release/tyto-server${{ matrix.exe }} ../out/tyto-engine-${{ matrix.triple }}${{ matrix.exe }}
+
+            - name: Keep the binary even if the check fails
+              uses: actions/upload-artifact@v4
+              with:
+                  name: engine-${{ matrix.triple }}
+                  path: out
+
+            - uses: actions/download-artifact@v4
+              with:
+                  name: models
+                  path: models
+
+            - uses: actions/setup-python@v5
+              with:
+                  python-version: "3.12"
+
+            - name: Transcribe
+              shell: bash
+              run: python scripts/tyto/check-engine.py out/tyto-engine-${{ matrix.triple }}${{ matrix.exe }} models
+
+    ffmpeg:
+        timeout-minutes: 90
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - runner: windows-latest
+                      triple: x86_64-pc-windows-msvc
+                      exe: .exe
+                      shell: msys2 {0}
+                    - runner: macos-15
+                      triple: aarch64-apple-darwin
+                      exe: ""
+                      shell: bash
+                    - runner: macos-15-intel
+                      triple: x86_64-apple-darwin
+                      exe: ""
+                      shell: bash
+        runs-on: ${{ matrix.runner }}
+        defaults:
+            run:
+                shell: ${{ matrix.shell }}
+        env:
+            BIN: out/ffmpeg-${{ matrix.triple }}${{ matrix.exe }}
+        steps:
+            - name: Keep line endings
+              shell: bash
+              run: git config --global core.autocrlf false
+
+            - uses: actions/checkout@v4
+
+            - name: MSYS2
+              if: runner.os == 'Windows'
+              uses: msys2/setup-msys2@v2
+              with:
+                  msystem: MINGW64
+                  update: true
+                  install: >-
+                      git make diffutils pkgconf
+                      mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
+                      mingw-w64-x86_64-zlib mingw-w64-x86_64-ffnvcodec-headers mingw-w64-x86_64-amf-headers
+                      mingw-w64-x86_64-libvpl
+
+            - name: nasm
+              if: runner.os == 'macOS'
+              run: brew install nasm pkgconf
+
+            - name: Build
+              run: bash scripts/tyto/build-ffmpeg.sh "$BIN"
+
+            - name: Encoders and system libraries
+              run: |
+                  set -e
+                  "$BIN" -hide_banner -encoders > encoders.txt
+                  for e in ${{ runner.os == 'Windows' && 'h264_nvenc h264_qsv h264_amf h264_mf' || 'h264_videotoolbox' }} libx264 aac; do
+                      grep -w "$e" encoders.txt || { echo "::error::no $e"; exit 1; }
+                  done
+                  "$BIN" -hide_banner -protocols | grep -w https
+                  "$BIN" -hide_banner -loglevel error -y -i server/fixtures/short.mp4 -af loudnorm -ar 16000 -ac 1 -c:a pcm_s16le short.wav
+                  test -s short.wav
+                  "$BIN" -hide_banner -loglevel error -y -f lavfi -i testsrc=duration=2 -i server/fixtures/single.wav -shortest -c:v libx264 -c:a aac out.mp4
+                  "$BIN" -hide_banner -loglevel error -i out.mp4 -f null -
+
+            # Only system libraries: anything from Homebrew or MSYS2 is missing on the user's computer.
+            - name: Dependencies (macOS)
+              if: runner.os == 'macOS'
+              run: |
+                  otool -L "$BIN"
+                  ! otool -L "$BIN" | tail -n +2 | grep -vE "^\s+(/usr/lib|/System)/"
+
+            - name: Dependencies (Windows)
+              if: runner.os == 'Windows'
+              run: |
+                  objdump -p "$BIN" | grep "DLL Name"
+                  ! objdump -p "$BIN" | grep "DLL Name" | grep -iE "libgcc|libstdc|winpthread|zlib|vpl|x264"
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: ffmpeg-${{ matrix.triple }}
+                  path: out
