@@ -18,11 +18,11 @@ function files(path: string): string[] {
 }
 
 it('никаких чужих адресов загрузки', () => {
-	const places = ['desktop/src', 'desktop/src-tauri/src', 'chorefile', 'server/chorefile', 'scripts/tyto/fetch-sidecars.sh', '.github/workflows/tyto-release.yml']
+	const places = ['desktop/src', 'desktop/src-tauri/src', 'chorefile', 'server/chorefile', 'scripts/tyto/fetch-sidecars.mjs', '.github/workflows/tyto-release.yml']
 	const sources = places
 		.flatMap((place) => files(join(root, place)))
 		.concat(files(join(root, 'desktop/src-tauri')).filter((file) => ['.json', '.nsh'].includes(extname(file))))
-		.filter((file) => !/\.test\.tsx?$/.test(file) && /\.(tsx?|rs|json|nsh|yml|sh)$|chorefile$/.test(file))
+		.filter((file) => !/\.test\.tsx?$/.test(file) && /\.(tsx?|rs|json|nsh|yml|mjs)$|chorefile$/.test(file))
 	const found = sources.flatMap((file) =>
 		[...readFileSync(file, 'utf-8').matchAll(FOREIGN)]
 			.map((match) => match[0])

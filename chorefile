@@ -28,7 +28,7 @@ task server-build target=$TRIPLE {
 
 # Fetch the engine and ffmpeg for this machine, or for the target CI builds for, from des-e/tyto.
 task setup target=$TRIPLE {
-    bash scripts/tyto/fetch-sidecars.sh $1
+    node scripts/tyto/fetch-sidecars.mjs $1
 }
 
 # Install the Linux build dependencies with apt.
