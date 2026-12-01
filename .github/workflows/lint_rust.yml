@@ -32,7 +32,7 @@ jobs:
                   components: rustfmt
 
             - name: Run cargo fmt
-              run: cargo fmt --manifest-path Cargo.toml --all -- --check
+              run: cargo fmt -p vibe -p meeting-detect -- --check
 
     clippy:
         runs-on: macos-latest

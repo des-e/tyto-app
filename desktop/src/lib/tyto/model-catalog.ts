@@ -8,7 +8,7 @@ export interface CatalogModel extends ModelDownload {
 	info: () => string
 }
 
-const entry = (file: string, name: string, info: () => string, size?: number, sha256?: string): CatalogModel => ({
+const entry = (file: string, name: string, info: () => string, size: number, sha256: string): CatalogModel => ({
 	file,
 	name,
 	info,
@@ -35,7 +35,13 @@ export const MODEL_CATALOG: CatalogModel[] = [
 		1624555275,
 		'1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69',
 	),
-	entry('ggml-medium.bin', 'Whisper Medium', () => m.modMediumInfo()),
+	entry(
+		'ggml-medium.bin',
+		'Whisper Medium',
+		() => m.modMediumInfo(),
+		1533763059,
+		'6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208',
+	),
 ]
 
 /** The file name at the end of a path, on either platform. */

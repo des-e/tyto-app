@@ -38,10 +38,6 @@ async function openSelectedModel(path: string | null) {
 	if (path) await invoke('open_path', { path })
 }
 
-async function openModelsUrl() {
-	openUrl(config.modelsDocURL)
-}
-
 async function reportIssue() {
 	try {
 		let info = await collectLogs()
@@ -397,7 +393,6 @@ export function viewModel() {
 		askAndReset,
 		openModelPath,
 		openSelectedModel,
-		openModelsUrl,
 		revealLogs,
 		revealTemp,
 		models,

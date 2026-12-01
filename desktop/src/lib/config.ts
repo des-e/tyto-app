@@ -2,8 +2,6 @@ export const aboutURL = 'https://github.com/des-e/tyto#readme'
 export const repoURL = 'https://github.com/des-e/tyto'
 /** The project Tyto is forked from (MIT); credited in Settings. */
 export const upstreamURL = 'https://github.com/thewh1teagle/vibe'
-export const updateVersionURL = 'https://github.com/thewh1teagle/vibe/releases/latest'
-export const modelsDocURL = 'https://thewh1teagle.github.io/vibe/docs#models'
 /**
  * Release notes. With a version it opens that release, otherwise the whole list —
  * the page falls back to English for a release this locale has not translated.

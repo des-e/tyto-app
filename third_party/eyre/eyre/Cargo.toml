@@ -1,0 +1,44 @@
+[package]
+name = "eyre"
+version = "1.0.0"
+authors = ["David Tolnay <dtolnay@gmail.com>", "Jane Lusby <jlusby42@gmail.com>"]
+description = "Flexible concrete Error Reporting type built on std::error::Error with customizable Reports"
+documentation = "https://docs.rs/eyre"
+categories = ["rust-patterns"]
+
+edition = { workspace = true }
+license = { workspace = true }
+repository = { workspace = true }
+readme = { workspace = true }
+rust-version = { workspace = true }
+
+[features]
+default = ["anyhow", "auto-install", "track-caller"]
+anyhow = []
+auto-install = []
+track-caller = []
+serialize = ["dep:serde"]
+
+[dependencies]
+indenter = { workspace = true }
+once_cell = { workspace = true }
+pyo3 = { version = "0.20", optional = true, default-features = false }
+serde = { version = "1.0.198", optional = true }
+
+[dev-dependencies]
+futures = { version = "0.3", default-features = false }
+rustversion = "1.0"
+thiserror = "1.0"
+trybuild = { version = "=1.0.83", features = ["diff"] }
+backtrace = "0.3.46"
+anyhow = "1.0.28"
+syn = { version = "2.0", features = ["full"] }
+pyo3 = { version = "0.20", default-features = false, features = ["auto-initialize"] }
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+rustdoc-args = ["--cfg", "doc_cfg"]
+
+[package.metadata.workspaces]
+independent = true
+
