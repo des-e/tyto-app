@@ -85,6 +85,8 @@ fn link_platform() {
         }
         Ok("windows") => {
             println!("cargo:rustc-link-lib=static=ggml-vulkan");
+            // ggml-cpu reads the processor name from the registry.
+            println!("cargo:rustc-link-lib=advapi32");
             if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
                 for lib in ["stdc++", "gomp", "winpthread"] {
                     println!("cargo:rustc-link-lib=static={lib}");

@@ -5,8 +5,10 @@ use std::path::Path;
 use std::ptr;
 
 use crate::decoder::Decoder;
+use crate::encoder::build_encoder;
 use crate::mel::{MelFrontend, MELS};
 use crate::model::{DeviceWeights, Model, ModelInfo, Stack};
+use crate::runtime::Graph;
 use crate::{sys, Error, Result, Tokenizer};
 
 /// The GGUF file and its tensors, freed together unless handed over to a [`Model`].
@@ -238,7 +240,7 @@ impl Model {
         let out_norm = file.floats("enc.out_norm", [2, 1, 1])?;
         let decoder = file.decoder(info.predictor_hidden as usize, tokenizer.len())?;
         let device = unsafe { DeviceWeights::load(file.weights, gpu_device, no_gpu)? };
-        Ok(Self {
+        let mut model = Self {
             gguf: std::mem::replace(&mut file.gguf, ptr::null_mut()),
             weights: std::mem::replace(&mut file.weights, ptr::null_mut()),
             info,
@@ -248,7 +250,29 @@ impl Model {
             decoder,
             mel: MelFrontend::new(),
             device,
-        })
+        };
+        if !model.runs_on_device()? {
+            eprintln!("[gigaam][load] this GPU lacks an operation of the model, using the CPU");
+            model.device = None;
+        }
+        Ok(model)
+    }
+
+    /// The graph runs on one backend, and ggml aborts the process on an operation that backend lacks
+    /// (Metal without simdgroup reductions, as on older Intel Macs, has no matrix product).
+    fn runs_on_device(&self) -> Result<bool> {
+        let Some(device) = &self.device else {
+            return Ok(true);
+        };
+        unsafe {
+            let mut graph = Graph::new()?;
+            let mel = sys::ggml_new_tensor_2d(graph.ctx, sys::ggml_type_GGML_TYPE_F32, 101, MELS as i64);
+            let built = build_encoder(graph.ctx, self, mel);
+            graph.output(built.output);
+            let unit = sys::ggml_backend_get_device(device.backend);
+            Ok((0..sys::ggml_graph_n_nodes(graph.graph))
+                .all(|i| sys::ggml_backend_dev_supports_op(unit, sys::ggml_graph_node(graph.graph, i))))
+        }
     }
 
     pub(crate) fn tensor(&self, name: &str) -> Option<*mut sys::ggml_tensor> {

@@ -110,7 +110,7 @@ jobs:
 
             - name: ggml cache
               id: ggml
-              uses: actions/cache@v4
+              uses: actions/cache/restore@v4
               with:
                   path: server/libs/lib
                   key: ggml-${{ matrix.triple }}-${{ hashFiles('server/libs/ggml-version', 'server/libs/revision', 'server/libs/libs.chore', 'server/libs/patches/*') }}
@@ -142,6 +142,13 @@ jobs:
                   mkdir -p libs/lib
                   cp ggml-build/pkg/lib/* libs/lib/
                   ls -la libs/lib
+
+            # Saved at once: ggml takes longer than everything after it, and that may fail.
+            - uses: actions/cache/save@v4
+              if: steps.ggml.outputs.cache-hit != 'true'
+              with:
+                  path: server/libs/lib
+                  key: ggml-${{ matrix.triple }}-${{ hashFiles('server/libs/ggml-version', 'server/libs/revision', 'server/libs/libs.chore', 'server/libs/patches/*') }}
 
             - uses: Swatinem/rust-cache@v2
               with:

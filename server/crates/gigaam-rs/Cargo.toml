@@ -7,9 +7,11 @@ repository.workspace = true
 description = "Native GGML inference for GigaAM v4 (Russian and English ASR)"
 
 [dependencies]
-hound = "3.5"
 rayon = "1.11"
 rustfft = "6.4"
 thiserror = "2"
 ggml-rs-sys = { path = "../ggml-rs-sys" }
 vad-rs = { path = "../vad-rs" }
+
+[dev-dependencies]
+hound = "3.5"
