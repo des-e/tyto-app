@@ -25,6 +25,8 @@ pub enum Engine {
     GigaAm {
         model: Box<gigaam_rs::Model>,
         vad: Option<(String, vad_rs::Vad)>,
+        /// Who speaks when, for the next transcription: GigaAM's sentences are cut where the speaker changes.
+        turns: Vec<Turn>,
     },
     Parakeet {
         model: Box<parakeet_rs::Model>,
@@ -43,6 +45,7 @@ impl Engine {
                 return Ok(Self::GigaAm {
                     model: Box::new(gigaam_rs::Model::load(path, options.gpu_device, options.no_gpu)?),
                     vad: None,
+                    turns: Vec::new(),
                 });
             }
             if let Ok(info) = parakeet_rs::Model::metadata(path) {
@@ -122,12 +125,17 @@ impl Engine {
                     segments: result.segments.iter().filter_map(parakeet_segment).collect(),
                 })
             }
-            Self::GigaAm { model, vad } => {
+            Self::GigaAm { model, vad, turns } => {
                 let language = gigaam_language(&options)?;
                 let vad = gigaam_vad(vad, options.vad_model_path.as_deref())?;
                 let result = model.transcribe(vad, samples, &language).context("GigaAM inference failed")?;
+                let tokenizer = model.tokenizer();
                 Ok(TranscribeResult {
-                    segments: result.segments.iter().map(gigaam_segment).collect(),
+                    segments: result
+                        .segments
+                        .iter()
+                        .flat_map(|segment| gigaam_segments(segment, tokenizer, turns))
+                        .collect(),
                 })
             }
         }
@@ -225,9 +233,10 @@ impl Engine {
                     segments: result.segments.iter().filter_map(parakeet_segment).collect(),
                 })
             }
-            Self::GigaAm { model, vad } => {
+            Self::GigaAm { model, vad, turns } => {
                 let language = gigaam_language(&options)?;
                 let vad = gigaam_vad(vad, options.vad_model_path.as_deref())?;
+                let tokenizer = model.tokenizer().clone();
                 let StreamCallbacks {
                     mut on_progress,
                     mut on_segment,
@@ -241,7 +250,9 @@ impl Engine {
                         || should_abort.as_mut().is_some_and(|callback| callback()),
                         |transcription| {
                             if let Some(callback) = on_segment.as_mut() {
-                                callback(gigaam_segment(transcription));
+                                gigaam_segments(transcription, &tokenizer, turns)
+                                    .into_iter()
+                                    .for_each(&mut *callback);
                             }
                         },
                         |progress| {
@@ -252,9 +263,20 @@ impl Engine {
                     )
                     .context("GigaAM inference failed")?;
                 Ok(TranscribeResult {
-                    segments: result.segments.iter().map(gigaam_segment).collect(),
+                    segments: result
+                        .segments
+                        .iter()
+                        .flat_map(|segment| gigaam_segments(segment, &tokenizer, turns))
+                        .collect(),
                 })
             }
+        }
+    }
+
+    /// Speaker turns for the next transcription; the engines that cut their own segments ignore them.
+    pub fn set_turns(&mut self, new: Vec<Turn>) {
+        if let Self::GigaAm { turns, .. } = self {
+            *turns = new;
         }
     }
 
@@ -333,15 +355,61 @@ fn gigaam_vad<'a>(cached: &'a mut Option<(String, vad_rs::Vad)>, path: Option<&s
     Ok(&mut cached.as_mut().expect("VAD initialized").1)
 }
 
-fn gigaam_segment(transcription: &gigaam_rs::Transcription) -> Segment {
-    let frame = |index: usize| index as i64 * gigaam_rs::FRAME_CENTISECONDS;
-    Segment {
-        start: transcription.tokens.first().map_or(0, |token| frame(token.frame)),
-        end: transcription.tokens.last().map_or(0, |token| frame(token.frame + 1)),
-        // Plain text is the segments joined as they are, so each starts with a space, as Whisper's do.
-        text: format!(" {}", transcription.text),
-        no_speech_prob: 0.0,
+/// One speaker's stretch of the recording, in seconds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Turn {
+    pub start: f64,
+    pub end: f64,
+    pub speaker: usize,
+}
+
+/// A silence this long inside a sentence starts a new segment, as a new speaker does.
+const PAUSE_CENTISECONDS: i64 = 100;
+
+/// A GigaAM sentence, cut where the speaker changes or the speech pauses. A speaker is given to a whole
+/// segment, and a sentence runs up to 15 s, so an uncut one gives a short reply to whoever spoke around it.
+fn gigaam_segments(transcription: &gigaam_rs::Transcription, tokenizer: &gigaam_rs::Tokenizer, turns: &[Turn]) -> Vec<Segment> {
+    let centiseconds = |frame: usize| frame as i64 * gigaam_rs::FRAME_CENTISECONDS;
+    let tokens = &transcription.tokens;
+    let mut words: Vec<std::ops::Range<usize>> = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        match words.last_mut() {
+            Some(word) if !tokenizer.starts_word(token.id) => word.end = index + 1,
+            _ => words.push(index..index + 1),
+        }
     }
+    let speaker = |word: &std::ops::Range<usize>| {
+        let middle = (centiseconds(tokens[word.start].frame) + centiseconds(tokens[word.end - 1].frame + 1)) as f64 / 200.0;
+        turns
+            .iter()
+            .find(|turn| (turn.start..turn.end).contains(&middle))
+            .map(|turn| turn.speaker)
+    };
+    let mut pieces: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut current = None;
+    for word in &words {
+        let who = speaker(word).or(current);
+        let cut = pieces.last().is_some_and(|piece| {
+            let pause = centiseconds(tokens[word.start].frame) - centiseconds(tokens[piece.end - 1].frame + 1);
+            who != current || pause >= PAUSE_CENTISECONDS
+        });
+        match pieces.last_mut() {
+            Some(piece) if !cut => piece.end = word.end,
+            _ => pieces.push(word.clone()),
+        }
+        current = who;
+    }
+    pieces
+        .into_iter()
+        .map(|piece| Segment {
+            start: centiseconds(tokens[piece.start].frame),
+            end: centiseconds(tokens[piece.end - 1].frame + 1),
+            // Plain text is the segments joined as they are, so each starts with a space, as Whisper's do.
+            text: format!(" {}", tokenizer.decode(tokens[piece].iter().map(|token| token.id))),
+            no_speech_prob: 0.0,
+        })
+        .filter(|segment| segment.text.trim() != "")
+        .collect()
 }
 
 fn nemotron_segment(transcription: &nemotron_rs::Transcription) -> Option<Segment> {
@@ -381,4 +449,77 @@ fn parakeet_segment(transcription: &parakeet_rs::Transcription) -> Option<Segmen
         text: transcription.text.clone(),
         no_speech_prob: 0.0,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Words "▁a", "▁b", "▁c", "▁d", one token each, at the given frames (40 ms each).
+    fn sentence(frames: [usize; 4]) -> (gigaam_rs::Transcription, gigaam_rs::Tokenizer) {
+        let tokenizer = gigaam_rs::Tokenizer::new(["▁a", "▁b", "▁c", "▁d."].map(String::from).to_vec());
+        let tokens = frames
+            .iter()
+            .enumerate()
+            .map(|(id, &frame)| gigaam_rs::Token { id: id as u32, frame })
+            .collect();
+        let text = tokenizer.decode(0..4);
+        (gigaam_rs::Transcription { text, tokens }, tokenizer)
+    }
+
+    fn texts(segments: &[Segment]) -> Vec<(&str, i64, i64)> {
+        segments.iter().map(|s| (s.text.as_str(), s.start, s.end)).collect()
+    }
+
+    #[test]
+    fn one_speaker_and_no_pause_keep_the_sentence() {
+        let (t, tok) = sentence([0, 5, 10, 15]);
+        assert_eq!(texts(&gigaam_segments(&t, &tok, &[])), [(" a b c d.", 0, 64)]);
+        let one = [Turn {
+            start: 0.0,
+            end: 9.0,
+            speaker: 2,
+        }];
+        assert_eq!(gigaam_segments(&t, &tok, &one).len(), 1);
+    }
+
+    #[test]
+    fn a_new_speaker_starts_a_segment() {
+        let (t, tok) = sentence([0, 5, 30, 35]);
+        let turns = [
+            Turn {
+                start: 0.0,
+                end: 1.0,
+                speaker: 0,
+            },
+            Turn {
+                start: 1.0,
+                end: 9.0,
+                speaker: 1,
+            },
+        ];
+        assert_eq!(
+            texts(&gigaam_segments(&t, &tok, &turns)),
+            [(" a b", 0, 24), (" c d.", 120, 144)]
+        );
+    }
+
+    #[test]
+    fn a_word_outside_every_turn_stays_with_the_one_before() {
+        let (t, tok) = sentence([0, 5, 10, 15]);
+        let turns = [Turn {
+            start: 0.0,
+            end: 0.3,
+            speaker: 0,
+        }];
+        assert_eq!(gigaam_segments(&t, &tok, &turns).len(), 1);
+    }
+
+    #[test]
+    fn a_pause_of_a_second_starts_a_segment() {
+        let (t, tok) = sentence([0, 5, 31, 35]);
+        assert_eq!(texts(&gigaam_segments(&t, &tok, &[])), [(" a b", 0, 24), (" c d.", 124, 144)]);
+        let (t, tok) = sentence([0, 5, 29, 35]);
+        assert_eq!(gigaam_segments(&t, &tok, &[]).len(), 1);
+    }
 }

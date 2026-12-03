@@ -11,7 +11,7 @@ use whisper_rs::StreamCallbacks;
 use crate::cli::AppConfig;
 use crate::server::diarization;
 use crate::server::replace::Replacements;
-use crate::server::transcription::build_options;
+use crate::server::transcription::{build_options, turns};
 use crate::server::unload_timeout::ModelLease;
 use crate::server::{error, format};
 
@@ -65,6 +65,7 @@ pub(super) fn stream_transcription(
             return;
         };
 
+        ctx.set_turns(turns(&diar_segments));
         let result = ctx.transcribe_stream(
             &samples,
             opts,

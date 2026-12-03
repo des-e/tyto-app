@@ -5,7 +5,7 @@ pub struct Tokenizer {
 }
 
 impl Tokenizer {
-    pub(crate) fn new(pieces: Vec<String>) -> Self {
+    pub fn new(pieces: Vec<String>) -> Self {
         Self { pieces }
     }
 

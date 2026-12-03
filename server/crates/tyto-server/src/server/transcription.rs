@@ -96,6 +96,7 @@ pub(super) async fn transcribe(
     }
 
     let opts = build_options(&form, verbose, stable_timestamps, vad_model_path);
+    ctx.set_turns(turns(&diar_segments));
     let mut result = ctx.transcribe(&samples, opts).map_err(|err| {
         tracing::error!(samples = samples.len(), "transcription failed: {err:#}");
         error(
@@ -107,6 +108,17 @@ pub(super) async fn transcribe(
 
     replacements.apply_to(&mut result);
     Ok(format_response(&response_format, &result, &diar_segments))
+}
+
+pub(super) fn turns(diar_segments: &[diarization::Segment]) -> Vec<crate::engine::Turn> {
+    diar_segments
+        .iter()
+        .map(|turn| crate::engine::Turn {
+            start: turn.start,
+            end: turn.end,
+            speaker: turn.speaker_id,
+        })
+        .collect()
 }
 
 pub(super) fn build_options(
