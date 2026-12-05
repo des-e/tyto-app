@@ -306,6 +306,7 @@
 	"summarizeTranscript": "Summarize",
 	"regenerateSummary": "Improve summary",
 	"customizeSummary": "Fine-tune summary…",
+	"aiOllamaDown": "Ollama does not answer at {url}. Start Ollama or choose Tyto AI in «AI assistant».",
 	"summaryFailed": "Could not create summary",
 	"retrySummary": "Try again",
 	"summaryTab": "Summary",

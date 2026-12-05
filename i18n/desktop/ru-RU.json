@@ -306,6 +306,7 @@
 	"summarizeTranscript": "Сделать саммари",
 	"regenerateSummary": "Сделать саммари заново",
 	"customizeSummary": "Настроить саммари…",
+	"aiOllamaDown": "Ollama не отвечает по адресу {url}. Запустите Ollama или выберите в «ИИ-ассистенте» Tyto ИИ.",
 	"summaryFailed": "Не удалось сделать саммари",
 	"retrySummary": "Повторить",
 	"summaryTab": "Саммари",

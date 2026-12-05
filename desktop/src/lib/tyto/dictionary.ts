@@ -18,7 +18,7 @@ export interface Replacement {
  */
 export const DEFAULT_REPLACEMENTS: Replacement[] = [
 	{ word: '1С', heard: ['один эс', 'один эска', 'один эски', 'один эске', 'один эску', 'один эской'] },
-	{ word: 'CRM', heard: ['срм', 'срмка', 'срмки', 'срмке', 'срмку', 'срмкой', 'сирэм', 'сирм', 'сэрэм', 'си эр эм'] },
+	{ word: 'CRM', heard: ['срм', 'срмка', 'срмки', 'срмке', 'срмку', 'срмкой', 'сирэм', 'сирм', 'сэрэм', 'сиэрм', 'сиэрэм', 'си эр эм'] },
 ]
 
 const key = (word: string) => word.toLocaleLowerCase()

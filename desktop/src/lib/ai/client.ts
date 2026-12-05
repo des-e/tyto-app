@@ -125,21 +125,22 @@ class Ollama implements AiClient {
 		// Ollama checks Origin; the plugin's unsafe-headers feature lets us set it.
 		return { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1' }
 	}
+	/** Ollama runs on this computer: when it is not started, say so instead of the network error. */
+	private async post(stream: boolean, prompt: string) {
+		const url = this.connection.ollamaBaseUrl.replace(/\/+$/, '')
+		try {
+			return await fetch(`${url}/api/generate`, { method: 'POST', headers: this.headers(), body: this.body(prompt, stream) })
+		} catch {
+			throw new Error(m.aiOllamaDown({ url }))
+		}
+	}
 	async ask(prompt: string) {
-		const response = await fetch(`${this.connection.ollamaBaseUrl.replace(/\/+$/, '')}/api/generate`, {
-			method: 'POST',
-			headers: this.headers(),
-			body: this.body(prompt, false),
-		})
+		const response = await this.post(false, prompt)
 		if (!response.ok) throw await failure('Ollama', response)
 		return (await response.json())?.response ?? ''
 	}
 	async stream(prompt: string, onToken: (text: string) => void) {
-		const response = await fetch(`${this.connection.ollamaBaseUrl.replace(/\/+$/, '')}/api/generate`, {
-			method: 'POST',
-			headers: this.headers(),
-			body: this.body(prompt, true),
-		})
+		const response = await this.post(true, prompt)
 		if (!response.ok) throw await failure('Ollama', response)
 		let text = ''
 		await readLines(response, (line) => {

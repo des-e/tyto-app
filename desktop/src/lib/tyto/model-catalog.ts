@@ -17,7 +17,7 @@ const entry = (file: string, name: string, info: () => string, size: number, sha
 	sha256,
 })
 
-/** Installed on the first run. Whisper is an extra download, for the languages GigaAM does not know. */
+/** Installed on the first run. Whisper Turbo is an extra download, for the languages GigaAM does not know or does worse. */
 export const DEFAULT_MODEL = entry(
 	'gigaam-v4-e2e-rnnt-f16.gguf',
 	'GigaAM v4',
@@ -34,13 +34,6 @@ export const MODEL_CATALOG: CatalogModel[] = [
 		() => m.modTurboInfo(),
 		1624555275,
 		'1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69',
-	),
-	entry(
-		'ggml-medium.bin',
-		'Whisper Medium',
-		() => m.modMediumInfo(),
-		1533763059,
-		'6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208',
 	),
 ]
 

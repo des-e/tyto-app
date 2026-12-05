@@ -167,3 +167,11 @@ describe('Tyto AI', () => {
 		expect(splitSummary(md)).toEqual({ text: md, topics: [] })
 	})
 })
+
+describe('Ollama не запущена', () => {
+	it('понятная ошибка вместо сетевой', async () => {
+		fetchMock.mockRejectedValueOnce(new Error('error sending request for url (http://localhost:11434/api/generate)'))
+		const client = createClient({ ...DEFAULT_AI.connection, platform: 'ollama' })
+		await expect(client.ask('hi')).rejects.toThrow(m.aiOllamaDown({ url: 'http://localhost:11434' }))
+	})
+})

@@ -24,7 +24,7 @@ describe('модели', () => {
 	})
 
 	it('из установленных сначала GigaAM', () => {
-		const models = [{ path: '/m/ggml-medium.bin' }, { path: `/m/${DEFAULT_MODEL.file}` }]
+		const models = [{ path: '/m/ggml-large-v3-turbo.bin' }, { path: `/m/${DEFAULT_MODEL.file}` }]
 		expect(preferredModel(models)).toBe(models[1])
 		expect(preferredModel(models.slice(0, 1))).toBe(models[0])
 		expect(preferredModel([])).toBeUndefined()
