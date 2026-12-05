@@ -53,6 +53,8 @@ export const CONFIG_KEYS = {
 	screenQuality: 'recording.screenQuality',
 	/** The one-time offer to move from Whisper to the default model was answered. */
 	modelOfferAnswered: 'model.offerAnswered',
+	/** DEFAULT_REPLACEMENTS_VERSION the saved dictionary already has. */
+	replacementsVersion: 'transcription.replacementsVersion',
 
 	// Reading the transcript
 	textAreaDirection: 'transcript.textDirection',

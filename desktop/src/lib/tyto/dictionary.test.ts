@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setLocale } from '~/paraglide/runtime.js'
-import { DEFAULT_REPLACEMENTS, dictionaryEntries, dictionaryRoom, parseDictionary, PROMPT_TOKENS, serializeDictionary, withHeard, wordTokens, wordsLabel } from './dictionary'
+import { DEFAULT_REPLACEMENTS, upgradeReplacements, dictionaryEntries, dictionaryRoom, parseDictionary, PROMPT_TOKENS, serializeDictionary, withHeard, wordTokens, wordsLabel } from './dictionary'
 
 beforeAll(() => setLocale('ru-RU', { reload: false }))
 
@@ -52,6 +52,26 @@ describe('словарь', () => {
 		const heard = DEFAULT_REPLACEMENTS.flatMap((entry) => entry.heard)
 		expect(heard).not.toContain('один с')
 		expect(new Set(heard).size).toBe(heard.length)
+	})
+
+	it('старый словарь получает новые встроенные варианты, удаленное не возвращается', () => {
+		const since = { 2: [{ word: 'CRM', heard: ['сиэрм'] }], 3: [{ word: '1С', heard: ['один эсочка'] }] }
+		const saved = [
+			{ word: 'crm', heard: ['срм'] },
+			{ word: 'Tyto', heard: ['тито'] },
+		]
+		expect(upgradeReplacements(saved, 1, since)).toEqual([
+			{ word: 'crm', heard: ['срм', 'сиэрм'] },
+			{ word: 'Tyto', heard: ['тито'] },
+		])
+		expect(upgradeReplacements(saved, 2, since)).toEqual(saved)
+		expect(upgradeReplacements([{ word: 'CRM', heard: ['СИЭРМ'] }], 1, since)[0].heard).toEqual(['СИЭРМ'])
+	})
+
+	it('встроенный список и его история согласованы', () => {
+		const all = DEFAULT_REPLACEMENTS.flatMap((entry) => entry.heard)
+		expect(all).toContain('сиэрм')
+		expect(all).toContain('сиэрэм')
 	})
 
 	it('число слов по-русски', () => {

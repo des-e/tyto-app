@@ -21,6 +21,29 @@ export const DEFAULT_REPLACEMENTS: Replacement[] = [
 	{ word: 'CRM', heard: ['срм', 'срмка', 'срмки', 'срмке', 'срмку', 'срмкой', 'сирэм', 'сирм', 'сэрэм', 'сиэрм', 'сиэрэм', 'си эр эм'] },
 ]
 
+/** Bumped whenever DEFAULT_REPLACEMENTS learns a spelling, so saved dictionaries get it once. */
+export const DEFAULT_REPLACEMENTS_VERSION = 2
+
+/**
+ * A dictionary saved with an older built-in list: its built-in words get the spellings added since.
+ * A word the user removed stays removed, and spellings they removed from a word come back only if new.
+ */
+export function upgradeReplacements(saved: Replacement[], from: number, since: Record<number, Replacement[]> = ADDED_SINCE): Replacement[] {
+	const added = Object.entries(since)
+		.filter(([version]) => Number(version) > from)
+		.flatMap(([, entries]) => entries)
+	return saved.map((entry) => {
+		const extra = added.filter((add) => key(add.word) === key(entry.word)).flatMap((add) => add.heard)
+		const known = new Set(entry.heard.map(key))
+		return { ...entry, heard: [...entry.heard, ...extra.filter((heard) => !known.has(key(heard)))] }
+	})
+}
+
+/** What each version added to DEFAULT_REPLACEMENTS. */
+const ADDED_SINCE: Record<number, Replacement[]> = {
+	2: [{ word: 'CRM', heard: ['сиэрм', 'сиэрэм'] }],
+}
+
 const key = (word: string) => word.toLocaleLowerCase()
 
 /** Every word of the dictionary once: those of the prompt, then those that only have replacements. */

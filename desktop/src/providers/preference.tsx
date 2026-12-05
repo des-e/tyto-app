@@ -1,4 +1,4 @@
-import { DEFAULT_REPLACEMENTS, type Replacement } from '~/lib/tyto/dictionary'
+import { DEFAULT_REPLACEMENTS, DEFAULT_REPLACEMENTS_VERSION, upgradeReplacements, type Replacement } from '~/lib/tyto/dictionary'
 import { ReactNode, SetStateAction, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { load } from '@tauri-apps/plugin-store'
@@ -241,10 +241,18 @@ export function PreferenceProvider({ children }: { children: ReactNode }) {
 	const [soundOnFinish, setSoundOnFinish] = usePersisted(CONFIG_KEYS.soundOnFinish, defaultOptions.soundOnFinish)
 	const [focusOnFinish, setFocusOnFinish] = usePersisted(CONFIG_KEYS.focusOnFinish, defaultOptions.focusOnFinish)
 	const [modelOptions, setModelOptions] = usePersisted<ModelOptions>(CONFIG_KEYS.modelOptions, defaultOptions.modelOptions)
-	// Options saved before 0.3.0 have no replacements: give them the built-in ones, once.
+	// Options saved before 0.3.0 have no replacements: give them the built-in ones, once. A dictionary
+	// saved with an older built-in list gets the spellings learned since.
+	const [replacementsVersion, setReplacementsVersion] = usePersisted<number>(CONFIG_KEYS.replacementsVersion, 1)
 	useEffect(() => {
-		if (!modelOptions.replacements) setModelOptions({ ...modelOptions, replacements: DEFAULT_REPLACEMENTS })
-	}, [modelOptions, setModelOptions])
+		if (!modelOptions.replacements) {
+			setModelOptions({ ...modelOptions, replacements: DEFAULT_REPLACEMENTS })
+			setReplacementsVersion(DEFAULT_REPLACEMENTS_VERSION)
+		} else if (replacementsVersion < DEFAULT_REPLACEMENTS_VERSION) {
+			setModelOptions({ ...modelOptions, replacements: upgradeReplacements(modelOptions.replacements, replacementsVersion) })
+			setReplacementsVersion(DEFAULT_REPLACEMENTS_VERSION)
+		}
+	}, [modelOptions, setModelOptions, replacementsVersion, setReplacementsVersion])
 	const [ffmpegOptions, setFfmpegOptions] = usePersisted<FfmpegOptions>(CONFIG_KEYS.ffmpegOptions, defaultOptions.ffmpegOptions)
 	const [projectsPath, setProjectsPath] = usePersisted<string | null>(CONFIG_KEYS.projectsPath, null)
 	const [autoExport, setAutoExport] = usePersisted<AutoExportSettings>(CONFIG_KEYS.autoExport, DEFAULT_AUTO_EXPORT)
