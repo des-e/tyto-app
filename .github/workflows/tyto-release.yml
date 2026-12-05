@@ -86,6 +86,8 @@ jobs:
                   owner: des-e
                   repo: tyto
                   tagName: v__VERSION__ # the action replaces __VERSION__ with the app version.
+                  # The tag lives in des-e/tyto, where this repository's commits do not exist: tag its main.
+                  releaseCommitish: main
                   releaseName: "Tyto v__VERSION__"
                   releaseBody: "Установка: https://github.com/des-e/tyto#установка — программа не подписана, при первом запуске нужно разрешить её открыть."
                   prerelease: true
