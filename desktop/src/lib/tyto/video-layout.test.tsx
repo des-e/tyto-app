@@ -21,12 +21,14 @@ vi.mock('@tauri-apps/api/event', () => ({
 	}),
 }))
 vi.mock('@tauri-apps/api/path', () => ({}))
-vi.mock('@tauri-apps/plugin-dialog', () => ({}))
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn(async () => 'D:/out/Встреча.m4a') }))
 vi.mock('@tauri-apps/plugin-fs', () => ({ exists: vi.fn(async () => true) }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(() => 'toast') } }))
 vi.mock('~/lib/playback-rate', () => ({ usePlaybackRate: () => ({ playbackRate: 1, cyclePlaybackRate: vi.fn() }) }))
 
 import { invoke } from '@tauri-apps/api/core'
+import * as dialog from '@tauri-apps/plugin-dialog'
+import { toast } from 'sonner'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { resetVideoWindow, syncVideoWindow, VIDEO_SYNC_EVENT } from '~/lib/tyto/video-window'
 import type { Segment } from '~/lib/transcript'
@@ -254,5 +256,45 @@ describe('синхронизация окна видео', () => {
 		now.mockReturnValue(2150)
 		syncVideoWindow({ seconds: 30.05, playing: true, rate: 1.5 }) // speed: sent
 		expect(syncs().length - before).toBe(4)
+	})
+})
+
+describe('сохранение из плеера', () => {
+	const openMenu = () => fireEvent.pointerDown(screen.getByRole('button', { name: 'Сохранить' }), { button: 0, ctrlKey: false })
+
+	it('у видео «Сохранить» открывает меню: «Видео» и «Только звук (.m4a)»', () => {
+		open('C:/Users/Д/Documents/Tyto/Записи/Встреча.mp4')
+		openMenu()
+		expect(screen.getByRole('menuitem', { name: 'Видео' })).toBeTruthy()
+		expect(screen.getByRole('menuitem', { name: 'Только звук (.m4a)' })).toBeTruthy()
+	})
+
+	it('«Только звук» спрашивает, куда сохранить .m4a, и вынимает звук из видео', async () => {
+		open('C:/Users/Д/Documents/Tyto/Записи/Встреча.mp4')
+		openMenu()
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Только звук (.m4a)' }))
+		await vi.waitFor(() => expect(calls('save_audio_only')).toHaveLength(1))
+		expect(vi.mocked(dialog.save).mock.lastCall?.[0]?.filters).toEqual([{ name: 'M4A', extensions: ['m4a'] }])
+		expect(calls('save_audio_only')[0][1]).toEqual({ source: 'C:/Users/Д/Documents/Tyto/Записи/Встреча.mp4', target: 'D:/out/Встреча.m4a' })
+		await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+	})
+
+	it('если звук не вынулся, говорит об этом', async () => {
+		vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+			if (cmd === 'save_audio_only') throw new Error('no audio')
+			return null
+		})
+		open('C:/Users/Д/Documents/Tyto/Записи/Встреча.mp4')
+		openMenu()
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Только звук (.m4a)' }))
+		await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+		expect(vi.mocked(toast.error).mock.lastCall?.[0]).toBe('Не удалось сохранить звук: возможно, в файле нет звуковой дорожки')
+		vi.mocked(invoke).mockImplementation(async () => null)
+	})
+
+	it('у аудио меню нет: «Сохранить» сразу сохраняет копию', () => {
+		open('C:/Users/Д/Documents/Tyto/Записи/Встреча.m4a')
+		openMenu()
+		expect(screen.queryByRole('menuitem')).toBeNull()
 	})
 })

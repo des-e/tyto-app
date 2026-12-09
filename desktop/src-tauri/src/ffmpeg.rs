@@ -145,3 +145,120 @@ pub fn merge_wav_files(a: PathBuf, b: PathBuf, dst: PathBuf) -> Result<()> {
     }
     Ok(())
 }
+
+/// The sound of `input` (a video, as a rule) as an .m4a at `output`. The track is copied as it is when
+/// it is AAC, as in Tyto's own recordings and most MP4s, so it is quick and loses nothing; anything else
+/// (Opus in a WebM, say) is encoded to AAC.
+pub fn extract_audio(ffmpeg: &std::path::Path, input: &std::path::Path, output: &std::path::Path) -> Result<()> {
+    let run = |codec: &[&str]| -> Result<String> {
+        let mut cmd = Command::new(ffmpeg);
+        cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+            .arg(input)
+            .args(["-map", "0:a:0", "-vn", "-sn", "-dn"])
+            .args(codec)
+            .args(["-movflags", "+faststart", "-f", "ipod"])
+            .arg(output)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let done = cmd.output()?;
+        Ok(if done.status.success() {
+            String::new()
+        } else {
+            String::from_utf8_lossy(&done.stderr).chars().take(1000).collect::<String>() + " "
+        })
+    };
+    let copied = run(&["-c:a", "copy"])?;
+    if copied.is_empty() {
+        return Ok(());
+    }
+    let encoded = run(&["-c:a", "aac", "-b:a", "160k"])?;
+    if encoded.is_empty() {
+        return Ok(());
+    }
+    let _ = std::fs::remove_file(output);
+    bail!("unable to extract the audio: {copied}{encoded}")
+}
+
+#[cfg(test)]
+mod extract_audio_tests {
+    use super::*;
+
+    fn ffmpeg() -> Option<PathBuf> {
+        find_ffmpeg_path()
+    }
+
+    fn make(ffmpeg: &std::path::Path, args: &[&str], path: &std::path::Path) {
+        let status = Command::new(ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-y"])
+            .args(args)
+            .arg(path)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    fn has_only_audio(ffmpeg: &std::path::Path, path: &std::path::Path) -> bool {
+        let probe = Command::new(ffmpeg).args(["-hide_banner", "-i"]).arg(path).output().unwrap();
+        let info = String::from_utf8_lossy(&probe.stderr);
+        info.contains("Audio: aac") && !info.contains("Video:")
+    }
+
+    #[test]
+    fn copies_aac_out_of_an_mp4_and_encodes_opus() {
+        let Some(ffmpeg) = ffmpeg() else {
+            eprintln!("no ffmpeg, skipped");
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let mp4 = dir.path().join("call.mp4");
+        let lavfi = [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=1:size=160x120",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=1",
+        ];
+        make(
+            &ffmpeg,
+            &[&lavfi[..], &["-c:v", "mpeg4", "-c:a", "aac", "-shortest"]].concat(),
+            &mp4,
+        );
+        let out = dir.path().join("call.m4a");
+        extract_audio(&ffmpeg, &mp4, &out).unwrap();
+        assert!(has_only_audio(&ffmpeg, &out));
+
+        let mkv = dir.path().join("call.mkv");
+        make(
+            &ffmpeg,
+            &[&lavfi[..], &["-c:v", "mpeg4", "-c:a", "flac", "-shortest"]].concat(),
+            &mkv,
+        );
+        let out = dir.path().join("other.m4a");
+        extract_audio(&ffmpeg, &mkv, &out).unwrap();
+        assert!(has_only_audio(&ffmpeg, &out));
+    }
+
+    #[test]
+    fn a_file_without_sound_is_an_error_and_leaves_nothing() {
+        let Some(ffmpeg) = ffmpeg() else {
+            eprintln!("no ffmpeg, skipped");
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let mp4 = dir.path().join("silent.mp4");
+        make(
+            &ffmpeg,
+            &["-f", "lavfi", "-i", "testsrc=duration=1:size=160x120", "-c:v", "mpeg4"],
+            &mp4,
+        );
+        let out = dir.path().join("silent.m4a");
+        assert!(extract_audio(&ffmpeg, &mp4, &out).is_err());
+        assert!(!out.exists());
+    }
+}

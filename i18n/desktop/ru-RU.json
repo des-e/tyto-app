@@ -1077,5 +1077,9 @@
 	"tytoPillStopLong": "Остановить запись",
 	"videoSoundFromTyto": "звук идет из Tyto",
 	"exportReviewOnSave": "Разбор сделаем при сохранении",
-	"exportReviewing": "Делаем ИИ-разбор"
+	"exportReviewing": "Делаем ИИ-разбор",
+	"tytoSaveVideo": "Видео",
+	"tytoSaveAudioOnly": "Только звук (.m4a)",
+	"tytoSavingAudio": "Сохраняем звук",
+	"tytoSaveAudioFailed": "Не удалось сохранить звук: возможно, в файле нет звуковой дорожки"
 }

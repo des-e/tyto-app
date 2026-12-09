@@ -1077,5 +1077,9 @@
 	"tytoPillStopLong": "Stop recording",
 	"videoSoundFromTyto": "sound plays from Tyto",
 	"exportReviewOnSave": "The review is made when you save",
-	"exportReviewing": "Making the AI review"
+	"exportReviewing": "Making the AI review",
+	"tytoSaveVideo": "Video",
+	"tytoSaveAudioOnly": "Sound only (.m4a)",
+	"tytoSavingAudio": "Saving the sound",
+	"tytoSaveAudioFailed": "Could not save the sound: the file may have no sound track"
 }

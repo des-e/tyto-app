@@ -130,6 +130,16 @@ pub fn get_ffmpeg_path() -> String {
         .unwrap_or_default()
 }
 
+/// Saves only the sound of a recording or video, as .m4a at `target`. Tyto's own ffmpeg first, as the
+/// recorder uses it; the one found on the system otherwise.
+#[tauri::command]
+pub async fn save_audio_only(app_handle: AppHandle, source: PathBuf, target: PathBuf) -> Result<()> {
+    let ffmpeg = crate::cmd::server_cmd::resolve_ffmpeg_path(&app_handle)
+        .or_else(crate::ffmpeg::find_ffmpeg_path)
+        .context("ffmpeg not found")?;
+    tokio::task::spawn_blocking(move || crate::ffmpeg::extract_audio(&ffmpeg, &source, &target)).await?
+}
+
 /// Media picker that accepts files *and* folders in one dialog.
 ///
 /// Only macOS' open panel can offer both at once (`NSOpenPanel` takes two independent flags); the

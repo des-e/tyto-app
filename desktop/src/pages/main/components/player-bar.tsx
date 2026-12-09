@@ -7,10 +7,12 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { m } from '~/paraglide/messages.js'
 import { Button } from '~/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { PlaybackRateButton } from '~/components/playback-rate-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
 import { usePlaybackRate } from '~/lib/playback-rate'
 import { MissingMedia } from '~/lib/tyto/media-missing'
+import { isVideoPath } from '~/lib/tyto/media-path'
 import { createPlayerMedia, releasePlayerMedia } from '~/lib/tyto/player-media'
 import { VideoThumb } from '~/lib/tyto/video-pane'
 import { syncVideoWindow, VIDEO_SEEK_EVENT, VIDEO_TOGGLE_EVENT } from '~/lib/tyto/video-window'
@@ -254,6 +256,31 @@ export default function PlayerBar({ job }: { job: Job }) {
 		}
 	}
 
+	/** A video's sound alone, as .m4a: for a recording of a call, the sound is often all that is wanted. */
+	async function saveAudioOnly() {
+		let defaultPath: string | undefined
+		try {
+			defaultPath = (await invoke<NamedPath>('get_save_path', { srcPath: sourcePath, targetExt: 'm4a' })).path
+		} catch {
+			// The dialog opens without a suggestion then.
+		}
+		const target = await dialog.save({ filters: [{ name: 'M4A', extensions: ['m4a'] }], canCreateDirectories: true, defaultPath })
+		if (!target) return
+		const id = toast.loading(m.tytoSavingAudio(), { description: job.name, position: 'bottom-center' })
+		try {
+			await invoke('save_audio_only', { source: sourcePath, target })
+			toast.success(m.saveSuccess(), {
+				id,
+				description: job.name,
+				position: 'bottom-center',
+				action: { label: m.findHere(), onClick: () => void invoke('open_path', { path: dirname(target) }) },
+			})
+		} catch (error) {
+			console.warn('failed to save the audio:', error)
+			toast.error(m.tytoSaveAudioFailed(), { id, description: job.name, position: 'bottom-center' })
+		}
+	}
+
 	return (
 		<motion.div
 			initial={{ opacity: 0, y: 12 }}
@@ -287,7 +314,7 @@ export default function PlayerBar({ job }: { job: Job }) {
 				<TooltipContent side="top">{basename(sourcePath)}</TooltipContent>
 			</Tooltip>
 
-			{!missing && (
+			{!missing && !isVideoPath(sourcePath) && (
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button variant="ghost" size="iconSm" onClick={() => void saveACopy()} aria-label={m.save()} className="shrink-0">
@@ -296,6 +323,26 @@ export default function PlayerBar({ job }: { job: Job }) {
 					</TooltipTrigger>
 					<TooltipContent side="top">{m.save()}</TooltipContent>
 				</Tooltip>
+			)}
+
+			{/* A video is saved whole or as its sound alone. */}
+			{!missing && isVideoPath(sourcePath) && (
+				<DropdownMenu>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<DropdownMenuTrigger asChild>
+								<Button variant="ghost" size="iconSm" aria-label={m.save()} className="shrink-0">
+									<Download className="h-4 w-4" />
+								</Button>
+							</DropdownMenuTrigger>
+						</TooltipTrigger>
+						<TooltipContent side="top">{m.save()}</TooltipContent>
+					</Tooltip>
+					<DropdownMenuContent align="end" side="top">
+						<DropdownMenuItem onSelect={() => void saveACopy()}>{m.tytoSaveVideo()}</DropdownMenuItem>
+						<DropdownMenuItem onSelect={() => void saveAudioOnly()}>{m.tytoSaveAudioOnly()}</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
 			)}
 		</motion.div>
 	)
