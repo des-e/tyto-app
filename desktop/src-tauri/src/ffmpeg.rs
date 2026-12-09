@@ -186,8 +186,24 @@ pub fn extract_audio(ffmpeg: &std::path::Path, input: &std::path::Path, output: 
 mod extract_audio_tests {
     use super::*;
 
+    /// Tyto's own ffmpeg, as `task setup` puts it in `binaries/`; the system one otherwise.
     fn ffmpeg() -> Option<PathBuf> {
-        find_ffmpeg_path()
+        let binaries = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        let own = std::fs::read_dir(binaries)
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("ffmpeg-"))
+            });
+        let found = own.or_else(find_ffmpeg_path);
+        // CI has Tyto's ffmpeg, so a missing one there is a broken setup, not a reason to skip.
+        assert!(found.is_some() || std::env::var_os("CI").is_none(), "no ffmpeg in CI");
+        found
     }
 
     fn make(ffmpeg: &std::path::Path, args: &[&str], path: &std::path::Path) {
