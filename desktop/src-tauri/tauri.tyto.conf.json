@@ -1,7 +1,7 @@
 {
 	"productName": "Tyto",
 	"mainBinaryName": "tyto",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"identifier": "ru.eliseevdenis.tyto",
 	"bundle": {
 		"targets": ["nsis", "dmg", "app"],
