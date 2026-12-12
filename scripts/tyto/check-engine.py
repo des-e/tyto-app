@@ -1,8 +1,12 @@
 """Run a built engine on the fixtures: check-engine.py <engine> <models folder>
 
 GigaAM must give the recorded text on the GPU and on the CPU, Whisper must run and say
-something sensible, and the dictionary must be accepted. `ru.wav` is from FLEURS (Google, CC-BY-4.0).
+something sensible, the dictionary must be accepted, and Nemotron diarization must tell several
+speakers apart in `6_speakers.wav` (skipped with TYTO_NO_DIARIZE=1, the engine built without it).
+`ru.wav` is from FLEURS (Google, CC-BY-4.0).
 """
+
+import os
 
 import json
 import re
@@ -14,7 +18,10 @@ from pathlib import Path
 
 ENGINE, MODELS = str(Path(sys.argv[1]).resolve()), Path(sys.argv[2]).resolve()
 FIXTURES = Path(__file__).resolve().parents[2] / "server" / "fixtures"
-GIGAAM, VAD, TINY = (str(MODELS / f) for f in ("gigaam-v4-e2e-rnnt-f16.gguf", "ggml-silero-v6.2.0.bin", "ggml-tiny.bin"))
+GIGAAM, VAD, TINY, DIARIZE = (
+    str(MODELS / f)
+    for f in ("gigaam-v4-e2e-rnnt-f16.gguf", "ggml-silero-v6.2.0.bin", "ggml-tiny.bin", "nemotron-3-diarization.q8_0.gguf")
+)
 RU = json.loads((Path(__file__).parent / "check-engine.json").read_text(encoding="utf-8"))
 PORT = 18123
 failed = []
@@ -36,13 +43,17 @@ def post(path: str, body: dict) -> None:
 
 
 def transcribe(wav: str, **fields: str) -> str:
+    return transcribe_json(wav, **fields)["text"].strip()
+
+
+def transcribe_json(wav: str, **fields: str) -> dict:
     boundary = "tyto-check"
     parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()]
     parts += [f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n\r\n'.encode(),
               (FIXTURES / wav).read_bytes(), f"\r\n--{boundary}--\r\n".encode()]
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}/v1/audio/transcriptions", b"".join(parts),
                                      {"content-type": f"multipart/form-data; boundary={boundary}"})
-    return json.load(urllib.request.urlopen(request, timeout=300))["text"].strip()
+    return json.load(urllib.request.urlopen(request, timeout=300))
 
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -76,6 +87,13 @@ try:
         first = RU["gigaam"]["ru.wav"].split()[0].strip(",.")
         text = transcribe("ru.wav", vad_model=VAD, replacements=json.dumps([{"word": "Замена", "heard": [first]}]))
         check(f"dictionary, {where}", text.startswith("Замена"), text)
+        if not no_gpu and not os.environ.get("TYTO_NO_DIARIZE"):
+            started = time.time()
+            segments = transcribe_json("6_speakers.wav", vad_model=VAD, diarize_model=DIARIZE, language="en",
+                                       response_format="verbose_json")["segments"]
+            speakers = sorted({s.get("speaker") for s in segments if s.get("speaker") is not None})
+            check("Nemotron diarization, 6_speakers.wav", len(speakers) >= 3,
+                  f"{time.time() - started:.1f} s: {len(segments)} segments, speakers {speakers}")
         post("/v1/models/load", {"path": TINY, "no_gpu": no_gpu})
         text = transcribe("single.wav", language="en")
         check(f"Whisper tiny, {where}", RU["whisper"] in words(text), text)

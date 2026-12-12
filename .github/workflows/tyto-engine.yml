@@ -23,9 +23,11 @@ concurrency:
 
 env:
     GIGAAM_REV: 180301a192bb45bc2b2ca122e0d4aab24ffe7a96
+    NEMOTRON_DIAR_REV: 52a432672732425e4c19765b9fec9b5810e6f4ba
 
 jobs:
-    # The GGUF the app downloads, made from Sber's checkpoint: the hash is the one in model-catalog.ts.
+    # The GGUFs the app downloads, made from Sber's and NVIDIA's checkpoints: the hashes are the ones in
+    # model-catalog.ts and config.ts.
     model:
         runs-on: ubuntu-latest
         timeout-minutes: 30
@@ -41,7 +43,7 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: models
-                  key: models-${{ env.GIGAAM_REV }}-${{ hashFiles('server/crates/gigaam-rs/scripts/export.py') }}
+                  key: models-${{ env.GIGAAM_REV }}-${{ env.NEMOTRON_DIAR_REV }}-${{ hashFiles('server/crates/gigaam-rs/scripts/export.py', 'server/crates/diarize-rs/scripts/convert_nemotron.py') }}
 
             - name: Fetch and convert
               if: steps.cache.outputs.cache-hit != 'true'
@@ -54,6 +56,11 @@ jobs:
                       curl -sSfL --retry 5 -o "src/$f" "https://huggingface.co/ai-sage/GigaAM-v4/resolve/$GIGAAM_REV/$f"
                   done
                   python server/crates/gigaam-rs/scripts/export.py src models/gigaam-v4-e2e-rnnt-f16.gguf f16
+                  mkdir nemotron
+                  for f in config.json processor_config.json model.safetensors; do
+                      curl -sSfL --retry 5 -o "nemotron/$f" "https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/$NEMOTRON_DIAR_REV/$f"
+                  done
+                  python server/crates/diarize-rs/scripts/convert_nemotron.py nemotron models/nemotron-3-diarization.q8_0.gguf
                   curl -sSfL --retry 5 -o models/ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
                   curl -sSfL --retry 5 -o models/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
 
@@ -61,7 +68,7 @@ jobs:
               run: |
                   cd models
                   sha256sum *
-                  for f in gigaam-v4-e2e-rnnt-f16.gguf ggml-silero-v6.2.0.bin; do
+                  for f in gigaam-v4-e2e-rnnt-f16.gguf ggml-silero-v6.2.0.bin nemotron-3-diarization.q8_0.gguf; do
                       sum=$(sha256sum "$f" | cut -d' ' -f1)
                       grep -rq "$sum" ../desktop/src/lib || echo "::warning::$f is not the file the app expects"
                   done
@@ -157,7 +164,7 @@ jobs:
             - name: Test
               shell: bash
               working-directory: server
-              run: cargo test --release -p gigaam-rs -p vad-rs -p tyto-server ${{ matrix.cargo_flags }}
+              run: cargo test --release -p gigaam-rs -p vad-rs -p diarize-rs -p tyto-server ${{ matrix.cargo_flags }}
 
             - name: Build
               shell: bash
@@ -186,6 +193,9 @@ jobs:
             - name: Transcribe
               timeout-minutes: 25
               shell: bash
+              env:
+                  # the Intel Mac engine is built without diarization
+                  TYTO_NO_DIARIZE: ${{ matrix.cargo_flags && '1' || '' }}
               run: python scripts/tyto/check-engine.py out/tyto-engine-${{ matrix.triple }}${{ matrix.exe }} models
 
     ffmpeg:

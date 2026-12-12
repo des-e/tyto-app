@@ -1,3 +1,33 @@
+# Nemotron 3 Diarization GGUF
+
+The model Tyto diarizes with since 0.4.0: `nemotron-3-diarization.q8_0.gguf`, made by
+[`convert_nemotron.py`](./convert_nemotron.py) from the Hugging Face weights of
+<https://huggingface.co/nvidia/Nemotron-3-Diarization> (OpenMDW-1.1), commit
+`52a432672732425e4c19765b9fec9b5810e6f4ba`. The engine CI (`tyto-engine.yml`, job `model`) rebuilds it and
+checks the hash against `desktop/src/lib/config.ts`.
+
+```sh
+pip install numpy safetensors gguf
+python convert_nemotron.py <snapshot with config.json, processor_config.json, model.safetensors>     nemotron-3-diarization.q8_0.gguf            # --outtype f32 for parity work
+```
+
+| file | size | sha256 |
+| --- | --- | --- |
+| `nemotron-3-diarization.q8_0.gguf` | 106064768 | `72c1a2d42bdad5509c599ab78e4b928c527a4cdcdd1a97f22dfe79413faff099` |
+| `nemotron-3-diarization.f32.gguf` | 397058688 | — |
+
+What is inside: KVs `general.architecture = nemotron3_diarization` and `nemotron3_diarization.*` (encoder
+sizes, the offline chunking 340 / right context 40 / FIFO 40 / update period 300, the speaker-cache policy, the
+mel front end); tensors `embed.w`, `in_norm.*`, `blk.N.{ln1,q,k,v,o,ln2,fc1,fc2}.*`, `out_norm.*`, `proj.*`,
+`up.w0..w2` + `up.b` (the upsampler's Conv1d split by tap), `cls.{dense,out}.*`, `silence`, and
+`preprocessor.fb` (the Slaney bank of the reference feature extractor, `[n_mels, 257]`). Linear weights are
+Q8_0 except `cls.out.w` (8 rows).
+
+Parity against transformers (`examples/nemotron_parity.rs`, reference from `target/diar/ref_dump.py`), call
+a22, 22 min: CPU F32 — no speaker decision differs; Q8_0 — 0.011 % (CPU) / 0.008 % (Vulkan) of frames x
+speakers. Only the last 80 ms differ more than rounding: the reference keeps one masked frame past the end that
+the upsampler's conv still sees. Speed on a22: 5 s Vulkan (RTX 4060 Ti), 35 s CPU; Sortformer 25 s / 95 s.
+
 # Sortformer GGUF conversion
 
 How `models/diar_streaming_sortformer_4spk-v2.f32.gguf` was produced, and what is inside it.

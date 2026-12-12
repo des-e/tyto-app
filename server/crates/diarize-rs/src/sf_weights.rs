@@ -61,10 +61,10 @@ pub struct SortformerWeights {
     head: DiarHeadView,
 }
 
-struct DeviceWeights {
-    ctx: *mut sys::ggml_context,
+pub(crate) struct DeviceWeights {
+    pub(crate) ctx: *mut sys::ggml_context,
     buffer: sys::ggml_backend_buffer_t,
-    backend: sys::ggml_backend_t,
+    pub(crate) backend: sys::ggml_backend_t,
 }
 
 // The GGML contexts are only ever touched behind &mut / during graph building
@@ -325,7 +325,7 @@ unsafe fn write_f32(tensor: Tensor, values: &[f32], on_device: bool) {
 impl DeviceWeights {
     /// Mirror of `parakeet-rs::model::DeviceWeights::load` — duplicate a whole
     /// GGML context onto a GPU backend, or return None to stay on the CPU.
-    unsafe fn load(source: *mut sys::ggml_context) -> SfResult<Option<Self>> {
+    pub(crate) unsafe fn load(source: *mut sys::ggml_context) -> SfResult<Option<Self>> {
         if std::env::var_os("DIARIZE_CPU").is_some() {
             return Ok(None);
         }

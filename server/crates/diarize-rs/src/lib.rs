@@ -1,4 +1,5 @@
-//! Speaker diarization with NVIDIA Sortformer.
+//! Speaker diarization with NVIDIA Sortformer or Nemotron 3 Diarization, picked by the GGUF's
+//! `general.architecture`.
 //!
 //! Everything runs in-process against a GGUF exported from the original NeMo
 //! checkpoint (see `scripts/README.md`): the `sf_*` modules are the ggml graph,
@@ -6,6 +7,7 @@
 //! `sf_backend` is the seam between them. There is no ONNX Runtime here.
 
 mod host;
+pub mod nemotron;
 mod sf_backend;
 mod sf_gguf;
 mod sf_graph;
@@ -38,18 +40,29 @@ pub enum Error {
 }
 
 pub struct Diarizer {
-    host: SortformerHost,
-    backend: GgmlBackend,
+    inner: Inner,
+}
+
+enum Inner {
+    Sortformer { host: SortformerHost, backend: GgmlBackend },
+    Nemotron(nemotron::NemotronDiarizer),
 }
 
 impl Diarizer {
-    /// Load a Sortformer GGUF.
+    /// Load a Sortformer or Nemotron GGUF.
     pub fn new(model_path: impl AsRef<Path>) -> Result<Self> {
         let path = model_path.as_ref();
         let init = |source: Box<dyn std::error::Error + Send + Sync>| Error::Init {
             path: path.to_path_buf(),
             source,
         };
+
+        if nemotron::architecture(path).map_err(|e| init(Box::new(e)))? == nemotron::ARCHITECTURE {
+            let diarizer = nemotron::NemotronDiarizer::load(path).map_err(|e| init(Box::new(e)))?;
+            return Ok(Self {
+                inner: Inner::Nemotron(diarizer),
+            });
+        }
 
         let weights = SortformerWeights::load(path).map_err(|e| init(Box::new(e)))?;
 
@@ -78,15 +91,27 @@ impl Diarizer {
         };
 
         Ok(Self {
-            host: SortformerHost::new(mel, geom, DiarizationConfig::callhome()),
-            backend: GgmlBackend::new(weights),
+            inner: Inner::Sortformer {
+                host: SortformerHost::new(mel, geom, DiarizationConfig::callhome()),
+                backend: GgmlBackend::new(weights),
+            },
         })
     }
 
     pub fn diarize(&mut self, samples: &[f32], sample_rate: u32, channels: u16) -> Result<Vec<Segment>> {
-        let speaker_segments = self
-            .host
-            .diarize(&mut self.backend, samples.to_vec(), sample_rate, channels)
+        let (host, backend) = match &mut self.inner {
+            Inner::Sortformer { host, backend } => (host, backend),
+            Inner::Nemotron(diarizer) => {
+                if sample_rate != 16_000 || channels != 1 {
+                    return Err(Error::Diarize(
+                        format!("Nemotron needs 16 kHz mono, got {sample_rate} Hz x {channels}").into(),
+                    ));
+                }
+                return diarizer.diarize(samples).map_err(|e| Error::Diarize(Box::new(e)));
+            }
+        };
+        let speaker_segments = host
+            .diarize(backend, samples.to_vec(), sample_rate, channels)
             .map_err(|source| Error::Diarize(Box::new(source)))?;
 
         Ok(speaker_segments
@@ -104,8 +129,10 @@ impl Diarizer {
     /// so validation compares against it rather than against segments.
     #[doc(hidden)]
     pub fn diarize_raw(&mut self, samples: &[f32], sample_rate: u32, channels: u16) -> Result<(Vec<f32>, usize)> {
-        self.host
-            .diarize_raw(&mut self.backend, samples, sample_rate, channels)
+        let Inner::Sortformer { host, backend } = &mut self.inner else {
+            return Err(Error::Diarize("diarize_raw is Sortformer-only".into()));
+        };
+        host.diarize_raw(backend, samples, sample_rate, channels)
             .map_err(|source| Error::Diarize(Box::new(source)))
     }
 }

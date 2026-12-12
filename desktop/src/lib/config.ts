@@ -30,22 +30,21 @@ const MODELS_URL = `${repoURL}/releases/download/models-1`
 export const modelUrl = (file: string) => `${MODELS_URL}/${file}`
 
 /**
- * Diarization runs NVIDIA Sortformer on ggml now, not ONNX Runtime, so this is a GGUF built from
- * the original `.nemo` checkpoint rather than an ONNX export. Q8_0: the k-quant tiers are unsafe
- * for this model — its speaker-cache compression makes discrete near-tie decisions that quant
- * error can flip, permuting speaker labels mid-stream.
+ * Diarization runs NVIDIA Nemotron 3 Diarization on ggml (`server/crates/diarize-rs/src/nemotron`): up to 8
+ * speakers where Sortformer had 4, and on our calls it no longer splits one person in two. A GGUF Tyto builds
+ * from the Hugging Face weights with `diarize-rs/scripts/convert_nemotron.py`, linear weights Q8_0 — against
+ * PyTorch on a 22-minute call that changes 0.01 % of the speaker decisions.
  *
- * Converted from `nvidia/diar_streaming_sortformer_4spk-v2` (cc-by-4.0).
+ * Converted from `nvidia/Nemotron-3-Diarization` (OpenMDW-1.1).
  *
- * Anyone upgrading still has the old `.onnx` sitting in their models folder. Nothing reads it any
- * more and it is not a `.gguf`/`.bin`, so it stays invisible to the model listing; the gate simply
- * finds this file missing and offers the download. Deleting the stale 492 MB file is left to them.
+ * Anyone upgrading still has the Sortformer GGUF in their models folder; it is listed with the legacy files
+ * below, so it stays out of the model list, and the gate finds this file missing and offers the download.
  */
-export const diarizeModelFilename = 'diar_streaming_sortformer_4spk-v2.q8_0.gguf'
+export const diarizeModelFilename = 'nemotron-3-diarization.q8_0.gguf'
 export const diarizeModelUrl = modelUrl(diarizeModelFilename)
 export const diarizeModelIntegrity: ModelIntegrity = {
-	size: 147075776,
-	sha256: '0679cfeb1ce356d0dea9470b31274f4bfc7eb927497d82005483770666da998a',
+	size: 106064768,
+	sha256: '72c1a2d42bdad5509c599ab78e4b928c527a4cdcdd1a97f22dfe79413faff099',
 }
 export const vadModelFilename = 'ggml-silero-v6.2.0.bin'
 export const vadModel: ModelDownload = {
@@ -54,7 +53,7 @@ export const vadModel: ModelDownload = {
 	sha256: '2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987',
 }
 /** Support files of older versions: nothing reads them any more, but they may still lie in the models folder. */
-export const legacyModelFilenames = ['wespeaker_en_voxceleb_CAM++.onnx', 'segmentation-3.0.onnx']
+export const legacyModelFilenames = ['wespeaker_en_voxceleb_CAM++.onnx', 'segmentation-3.0.onnx', 'diar_streaming_sortformer_4spk-v2.q8_0.gguf']
 
 export const llmApiKeyUrl = 'https://console.anthropic.com/settings/keys'
 export const llmDefaultMaxTokens = 8192 // https://docs.anthropic.com/en/docs/about-claude/models

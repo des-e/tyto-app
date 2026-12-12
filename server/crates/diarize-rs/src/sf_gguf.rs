@@ -311,13 +311,13 @@ unsafe fn find_key(ctx: *const sys::gguf_context, name: &str) -> Option<i64> {
     (id >= 0).then_some(id)
 }
 
-unsafe fn u32_kv(ctx: *const sys::gguf_context, name: &str) -> SfResult<i64> {
+pub(crate) unsafe fn u32_kv(ctx: *const sys::gguf_context, name: &str) -> SfResult<i64> {
     find_key(ctx, name)
         .map(|id| sys::gguf_get_val_u32(ctx, id) as i64)
         .ok_or_else(|| SfError::MissingMetadata(name.to_owned()))
 }
 
-unsafe fn f32_kv(ctx: *const sys::gguf_context, name: &str) -> SfResult<f32> {
+pub(crate) unsafe fn f32_kv(ctx: *const sys::gguf_context, name: &str) -> SfResult<f32> {
     let id = find_key(ctx, name).ok_or_else(|| SfError::MissingMetadata(name.to_string()))?;
     Ok(sys::gguf_get_val_f32(ctx, id))
 }
