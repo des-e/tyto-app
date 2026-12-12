@@ -73,68 +73,101 @@ unsafe fn block(ctx: Context, x: Tensor, pos: Tensor, l: &Layer, w: &Weights) ->
     sys::ggml_add(ctx, x, linear(ctx, l.fc2_w, h, l.fc2_b))
 }
 
+struct Built {
+    mel_in: Tensor,
+    cached_in: Option<Tensor>,
+    pos: Tensor,
+    embeds: Tensor,
+    logits: Tensor,
+}
+
+/// The step graph over `n_cached` prefix frames and `n_chunk` new encoder frames.
+unsafe fn build(graph: &mut Graph, w: &Weights, n_cached: usize, n_chunk: usize) -> Built {
+    let hp = &w.hparams;
+    let t = &w.tensors;
+    let ctx = graph.ctx;
+    let time = n_cached + n_chunk;
+    let stacked = (hp.n_mels * hp.subsampling) as i64;
+    let mel_in = sys::ggml_new_tensor_2d(ctx, sys::ggml_type_GGML_TYPE_F32, stacked, n_chunk as i64);
+    let embeds = sys::ggml_mul_mat(ctx, t.embed_w, mel_in);
+    let cached_in =
+        (n_cached > 0).then(|| sys::ggml_new_tensor_2d(ctx, sys::ggml_type_GGML_TYPE_F32, hp.d_model, n_cached as i64));
+    let mut x = match cached_in {
+        Some(cached_in) => sys::ggml_concat(ctx, cached_in, embeds, 1),
+        None => embeds,
+    };
+    let pos = sys::ggml_new_tensor_1d(ctx, sys::ggml_type_GGML_TYPE_I32, time as i64);
+
+    x = layer_norm(ctx, x, t.in_norm_w, t.in_norm_b);
+    for layer in &t.layers {
+        x = block(ctx, x, pos, layer, w);
+    }
+    x = layer_norm(ctx, x, t.out_norm_w, t.out_norm_b);
+    let p = linear(ctx, t.proj_w, x, t.proj_b);
+
+    // Conv1d k=3, pad 1, as three matmuls over the zero-padded sequence shifted by one frame.
+    let hidden = hp.head_hidden;
+    let padded = sys::ggml_concat(
+        ctx,
+        sys::ggml_concat(ctx, zeros(ctx, hidden, 1), p, 1),
+        zeros(ctx, hidden, 1),
+        1,
+    );
+    let mut up = sys::ggml_add(ctx, sys::ggml_mul_mat(ctx, t.up_w[0], shifted(ctx, padded, 0, time)), t.up_b);
+    for tap in 1..3 {
+        up = sys::ggml_add(ctx, up, sys::ggml_mul_mat(ctx, t.up_w[tap], shifted(ctx, padded, tap, time)));
+    }
+    // [hidden * 8, T] -> [hidden, 8T]: output channel u * hidden + c is sub-frame u, channel c.
+    let up = sys::ggml_reshape_2d(ctx, up, hidden, (time * hp.subsampling) as i64);
+
+    let h = linear(ctx, t.dense_w, sys::ggml_relu(ctx, up), t.dense_b);
+    let logits = linear(ctx, t.out_w, sys::ggml_relu(ctx, h), t.out_b);
+    graph.output(logits);
+    graph.output(embeds);
+    Built {
+        mel_in,
+        cached_in,
+        pos,
+        embeds,
+        logits,
+    }
+}
+
+/// Whether the backend the weights were uploaded to supports every operation of a step.
+pub(crate) fn runs_on_device(w: &Weights) -> SfResult<bool> {
+    let backend = w.backend();
+    if backend.is_null() {
+        return Ok(true);
+    }
+    unsafe {
+        let mut graph = Graph::new()?;
+        build(&mut graph, w, 8, 8);
+        let device = sys::ggml_backend_get_device(backend);
+        Ok((0..sys::ggml_graph_n_nodes(graph.graph))
+            .all(|i| sys::ggml_backend_dev_supports_op(device, sys::ggml_graph_node(graph.graph, i))))
+    }
+}
+
 /// Runs one step: `cached` is the `[speaker cache | FIFO]` prefix, row-major `[C, d_model]`; `mel` is the step's
 /// frames, row-major `[8K, n_mels]` (a multiple of 8 frames), which read as `[n_mels * 8, K]` is the stacking.
 pub(crate) fn run_step(w: &Weights, runtime: &Runtime, cached: &[f32], mel: &[f32]) -> SfResult<StepOutput> {
     let hp = &w.hparams;
-    let t = &w.tensors;
-    let d_model = hp.d_model as usize;
-    let stacked = hp.n_mels * hp.subsampling;
-    let n_cached = cached.len() / d_model;
-    let n_chunk = mel.len() / stacked;
-    let time = n_cached + n_chunk;
-    let positions: Vec<i32> = (0..time as i32).collect();
-
+    let n_cached = cached.len() / hp.d_model as usize;
+    let n_chunk = mel.len() / (hp.n_mels * hp.subsampling);
+    let positions: Vec<i32> = (0..(n_cached + n_chunk) as i32).collect();
     unsafe {
         let mut graph = Graph::new()?;
-        let ctx = graph.ctx;
-        let mel_in = sys::ggml_new_tensor_2d(ctx, sys::ggml_type_GGML_TYPE_F32, stacked as i64, n_chunk as i64);
-        let embeds = sys::ggml_mul_mat(ctx, t.embed_w, mel_in);
-        let cached_in =
-            (n_cached > 0).then(|| sys::ggml_new_tensor_2d(ctx, sys::ggml_type_GGML_TYPE_F32, hp.d_model, n_cached as i64));
-        let mut x = match cached_in {
-            Some(cached_in) => sys::ggml_concat(ctx, cached_in, embeds, 1),
-            None => embeds,
-        };
-        let pos = sys::ggml_new_tensor_1d(ctx, sys::ggml_type_GGML_TYPE_I32, time as i64);
-
-        x = layer_norm(ctx, x, t.in_norm_w, t.in_norm_b);
-        for layer in &t.layers {
-            x = block(ctx, x, pos, layer, w);
-        }
-        x = layer_norm(ctx, x, t.out_norm_w, t.out_norm_b);
-        let p = linear(ctx, t.proj_w, x, t.proj_b);
-
-        // Conv1d k=3, pad 1, as three matmuls over the zero-padded sequence shifted by one frame.
-        let hidden = hp.head_hidden;
-        let padded = sys::ggml_concat(
-            ctx,
-            sys::ggml_concat(ctx, zeros(ctx, hidden, 1), p, 1),
-            zeros(ctx, hidden, 1),
-            1,
-        );
-        let mut up = sys::ggml_add(ctx, sys::ggml_mul_mat(ctx, t.up_w[0], shifted(ctx, padded, 0, time)), t.up_b);
-        for tap in 1..3 {
-            up = sys::ggml_add(ctx, up, sys::ggml_mul_mat(ctx, t.up_w[tap], shifted(ctx, padded, tap, time)));
-        }
-        // [hidden * 8, T] -> [hidden, 8T]: output channel u * hidden + c is sub-frame u, channel c.
-        let up = sys::ggml_reshape_2d(ctx, up, hidden, (time * hp.subsampling) as i64);
-
-        let h = linear(ctx, t.dense_w, sys::ggml_relu(ctx, up), t.dense_b);
-        let logits = linear(ctx, t.out_w, sys::ggml_relu(ctx, h), t.out_b);
-
-        graph.output(logits);
-        graph.output(embeds);
+        let built = build(&mut graph, w, n_cached, n_chunk);
         // Positions are i32; `execute` uploads raw bytes, so they travel as an f32 slice of the same size.
         let positions_bytes = std::slice::from_raw_parts(positions.as_ptr().cast::<f32>(), positions.len());
-        let mut inputs = vec![(mel_in, mel), (pos, positions_bytes)];
-        if let Some(cached_in) = cached_in {
+        let mut inputs = vec![(built.mel_in, mel), (built.pos, positions_bytes)];
+        if let Some(cached_in) = built.cached_in {
             inputs.push((cached_in, cached));
         }
         runtime.execute(&mut graph, &inputs)?;
         Ok(StepOutput {
-            embeds: graph.read(embeds),
-            logits: graph.read(logits),
+            embeds: graph.read(built.embeds),
+            logits: graph.read(built.logits),
         })
     }
 }

@@ -146,50 +146,22 @@ impl Weights {
         }
         let hparams = read_hparams(gguf)?;
         let device = DeviceWeights::load(cpu)?;
-        let ctx = device.as_ref().map_or(cpu, |device| device.ctx);
-        let t = |name: &str| tensor(ctx, name);
-        let mut layers = Vec::with_capacity(hparams.n_layers as usize);
-        for i in 0..hparams.n_layers {
-            let l = |name: &str| tensor(ctx, &format!("blk.{i}.{name}"));
-            layers.push(Layer {
-                ln1_w: l("ln1.w")?,
-                ln1_b: l("ln1.b")?,
-                q_w: l("q.w")?,
-                k_w: l("k.w")?,
-                v_w: l("v.w")?,
-                o_w: l("o.w")?,
-                o_b: l("o.b")?,
-                ln2_w: l("ln2.w")?,
-                ln2_b: l("ln2.b")?,
-                fc1_w: l("fc1.w")?,
-                fc1_b: l("fc1.b")?,
-                fc2_w: l("fc2.w")?,
-                fc2_b: l("fc2.b")?,
-            });
-        }
-        let tensors = Tensors {
-            embed_w: t("embed.w")?,
-            in_norm_w: t("in_norm.w")?,
-            in_norm_b: t("in_norm.b")?,
-            layers,
-            out_norm_w: t("out_norm.w")?,
-            out_norm_b: t("out_norm.b")?,
-            proj_w: t("proj.w")?,
-            proj_b: t("proj.b")?,
-            up_w: [t("up.w0")?, t("up.w1")?, t("up.w2")?],
-            up_b: t("up.b")?,
-            dense_w: t("cls.dense.w")?,
-            dense_b: t("cls.dense.b")?,
-            out_w: t("cls.out.w")?,
-            out_b: t("cls.out.b")?,
-        };
-        Ok(Self {
+        let tensors = resolve(device.as_ref().map_or(cpu, |device| device.ctx), &hparams)?;
+        let mut weights = Self {
             gguf,
             cpu,
             device,
             hparams,
             tensors,
-        })
+        };
+        // ggml aborts the process on an operation the backend lacks (the virtual Metal GPU of GitHub's
+        // runners has no matrix product), so a GPU that cannot run the whole graph is not used.
+        if weights.device.is_some() && !super::graph::runs_on_device(&weights)? {
+            eprintln!("[diarize][nemotron] this GPU lacks an operation of the model, using the CPU");
+            weights.device = None;
+            weights.tensors = resolve(cpu, &weights.hparams)?;
+        }
+        Ok(weights)
     }
 
     /// The backend the weights live on, or null for the CPU copy mapped from the file.
@@ -208,6 +180,45 @@ impl Weights {
             Ok(std::slice::from_raw_parts((*t).data as *const f32, n).to_vec())
         }
     }
+}
+
+unsafe fn resolve(ctx: *mut sys::ggml_context, hparams: &Hparams) -> SfResult<Tensors> {
+    let t = |name: &str| tensor(ctx, name);
+    let mut layers = Vec::with_capacity(hparams.n_layers as usize);
+    for i in 0..hparams.n_layers {
+        let l = |name: &str| tensor(ctx, &format!("blk.{i}.{name}"));
+        layers.push(Layer {
+            ln1_w: l("ln1.w")?,
+            ln1_b: l("ln1.b")?,
+            q_w: l("q.w")?,
+            k_w: l("k.w")?,
+            v_w: l("v.w")?,
+            o_w: l("o.w")?,
+            o_b: l("o.b")?,
+            ln2_w: l("ln2.w")?,
+            ln2_b: l("ln2.b")?,
+            fc1_w: l("fc1.w")?,
+            fc1_b: l("fc1.b")?,
+            fc2_w: l("fc2.w")?,
+            fc2_b: l("fc2.b")?,
+        });
+    }
+    Ok(Tensors {
+        embed_w: t("embed.w")?,
+        in_norm_w: t("in_norm.w")?,
+        in_norm_b: t("in_norm.b")?,
+        layers,
+        out_norm_w: t("out_norm.w")?,
+        out_norm_b: t("out_norm.b")?,
+        proj_w: t("proj.w")?,
+        proj_b: t("proj.b")?,
+        up_w: [t("up.w0")?, t("up.w1")?, t("up.w2")?],
+        up_b: t("up.b")?,
+        dense_w: t("cls.dense.w")?,
+        dense_b: t("cls.dense.b")?,
+        out_w: t("cls.out.w")?,
+        out_b: t("cls.out.b")?,
+    })
 }
 
 unsafe fn read_hparams(g: *const sys::gguf_context) -> SfResult<Hparams> {
