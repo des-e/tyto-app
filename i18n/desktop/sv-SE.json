@@ -47,7 +47,7 @@
 	"downloadModel": "Ladda ner modell",
 	"downloadModelsLink": "Hämta Modeller",
 	"downloadComplete": "Nedladdningen klar",
-	"downloadDiarizeModel": "Talarigenkänning kräver en modell (~25 MB). Vill du ladda ner den nu?",
+	"downloadDiarizeModel": "Talarigenkänning kräver en modell (~106 MB). Vill du ladda ner den nu?",
 	"downloading": "Laddar ned... {progress}%",
 	"downloadingDiarizeModel": "Laddar ner modell för talarigenkänning...",
 	"downloadingAiModels": "Laddar ner AI-modeller...",

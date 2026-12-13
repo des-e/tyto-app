@@ -47,7 +47,7 @@
 	"downloadModel": "Last ned modell",
 	"downloadModelsLink": "Last ned modeller",
 	"downloadComplete": "Nedlasting fullført",
-	"downloadDiarizeModel": "Talergjenkjenning krever en modell (~25 MB). Vil du laste den ned nå?",
+	"downloadDiarizeModel": "Talergjenkjenning krever en modell (~106 MB). Vil du laste den ned nå?",
 	"downloading": "Laster ned... {progress}%",
 	"downloadingDiarizeModel": "Laster ned modell for talergjenkjenning...",
 	"downloadingAiModels": "Laster ned AI-modeller...",

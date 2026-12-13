@@ -47,7 +47,7 @@
 	"downloadModel": "下載模型",
 	"downloadModelsLink": "下載模型",
 	"downloadComplete": "下載完成",
-	"downloadDiarizeModel": "發言者分離需要一個模型（約 25MB）。現在下載嗎？",
+	"downloadDiarizeModel": "發言者分離需要一個模型（約 106MB）。現在下載嗎？",
 	"downloading": "正在下載... {progress}%",
 	"downloadingDiarizeModel": "正在下載發言者分離模型…",
 	"downloadingAiModels": "正在下載 AI 模型...",

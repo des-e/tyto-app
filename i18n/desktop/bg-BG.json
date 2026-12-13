@@ -47,7 +47,7 @@
 	"downloadModel": "Изтегляне на модел",
 	"downloadModelsLink": "Изтегляне на модели",
 	"downloadComplete": "Изтеглянето завърши",
-	"downloadDiarizeModel": "Диаризацията на говорещия изисква модел (~25MB). Да го изтегля ли сега?",
+	"downloadDiarizeModel": "Диаризацията на говорещия изисква модел (~106MB). Да го изтегля ли сега?",
 	"downloading": "Изтегляне... {progress}%",
 	"downloadingDiarizeModel": "Изтегляне на модел за диаризация...",
 	"downloadingAiModels": "Изтегляне на AI модели...",

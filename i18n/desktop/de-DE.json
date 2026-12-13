@@ -47,7 +47,7 @@
 	"downloadModel": "Modell herunterladen",
 	"downloadModelsLink": "Modelle herunterladen",
 	"downloadComplete": "Download abgeschlossen",
-	"downloadDiarizeModel": "Die Sprecher-Diarisierung erfordert ein Modell (~25MB). Jetzt herunterladen?",
+	"downloadDiarizeModel": "Die Sprecher-Diarisierung erfordert ein Modell (~106MB). Jetzt herunterladen?",
 	"downloading": "Wird heruntergeladen... {progress}%",
 	"downloadingDiarizeModel": "Diarisierungsmodell wird heruntergeladen...",
 	"downloadingAiModels": "KI-Modelle werden heruntergeladen...",

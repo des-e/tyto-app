@@ -47,7 +47,7 @@
 	"downloadModel": "मॉडल डाउनलोड करें",
 	"downloadModelsLink": "मॉडल डाउनलोड करें",
 	"downloadComplete": "डाउनलोड पूरा हुआ",
-	"downloadDiarizeModel": "वक्ता पहचान के लिए एक मॉडल (~25MB) चाहिए। अभी डाउनलोड करें?",
+	"downloadDiarizeModel": "वक्ता पहचान के लिए एक मॉडल (~106MB) चाहिए। अभी डाउनलोड करें?",
 	"downloading": "डाउनलोड हो रहा है... {progress}%",
 	"downloadingDiarizeModel": "वक्ता पहचान मॉडल डाउनलोड हो रहा है…",
 	"downloadingAiModels": "AI मॉडल डाउनलोड हो रहा है...",

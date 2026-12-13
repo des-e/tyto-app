@@ -47,7 +47,7 @@
 	"downloadModel": "Descargar modelo",
 	"downloadModelsLink": "Descargar modelos",
 	"downloadComplete": "Descarga completada",
-	"downloadDiarizeModel": "La diarización de hablantes requiere un modelo (~25 MB). ¿Descargarlo ahora?",
+	"downloadDiarizeModel": "La diarización de hablantes requiere un modelo (~106 MB). ¿Descargarlo ahora?",
 	"downloading": "Descargando... {progress}%",
 	"downloadingDiarizeModel": "Descargando modelo de diarización...",
 	"downloadingAiModels": "Descargando modelos de IA...",

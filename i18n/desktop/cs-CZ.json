@@ -47,7 +47,7 @@
 	"downloadModel": "Stáhnout model",
 	"downloadModelsLink": "Stáhnout modely",
 	"downloadComplete": "Stahování dokončeno",
-	"downloadDiarizeModel": "Diarizace mluvčích vyžaduje model (~25 MB). Stáhnout jej nyní?",
+	"downloadDiarizeModel": "Diarizace mluvčích vyžaduje model (~106 MB). Stáhnout jej nyní?",
 	"downloading": "Stahování... {progress} %",
 	"downloadingDiarizeModel": "Stahování modelu pro diarizaci...",
 	"downloadingAiModels": "Stahování AI modelů...",

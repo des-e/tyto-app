@@ -69,6 +69,30 @@ export function useModelGates() {
 		[ensureModel, preference],
 	)
 
+	/**
+	 * Speakers are on, but their model is missing: an update switched to a new model, or setup ran
+	 * offline. Offer the download once, on the main screen, instead of failing the next transcription;
+	 * a refusal turns speakers off, so the question does not come back on every launch.
+	 */
+	const offerDiarizeModel = useCallback(async () => {
+		if (!preference.diarizeEnabled) return
+		try {
+			const ready = await ensureModel({
+				filename: config.diarizeModelFilename,
+				url: config.diarizeModelUrl,
+				integrity: config.diarizeModelIntegrity,
+				title: m.diarization(),
+				question: m.diarizeModelUpdate(),
+				downloading: m.downloadingDiarizeModel(),
+			})
+			if (!ready) preference.setDiarizeEnabled(false)
+		} catch (error) {
+			console.error('diarization model download failed:', error)
+			preference.setDiarizeEnabled(false)
+			toast.error(m.diarizeDownloadFailed())
+		}
+	}, [ensureModel, preference])
+
 	const toggleStableTimestamps = useCallback(
 		async (checked: boolean) => {
 			if (!checked) {
@@ -93,5 +117,5 @@ export function useModelGates() {
 		[ensureModel, preference],
 	)
 
-	return { toggleDiarization, toggleStableTimestamps }
+	return { toggleDiarization, toggleStableTimestamps, offerDiarizeModel }
 }

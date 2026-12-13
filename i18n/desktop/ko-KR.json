@@ -47,7 +47,7 @@
 	"downloadModel": "모델 다운로드",
 	"downloadModelsLink": "모델 다운로드",
 	"downloadComplete": "다운로드 완료",
-	"downloadDiarizeModel": "화자 분리에는 모델(약 25MB)이 필요합니다. 지금 다운로드할까요?",
+	"downloadDiarizeModel": "화자 분리에는 모델(약 106MB)이 필요합니다. 지금 다운로드할까요?",
 	"downloading": "다운로드 중... {progress}%",
 	"downloadingDiarizeModel": "화자 분리 모델 다운로드 중...",
 	"downloadingAiModels": "AI 모델 다운로드 중...",

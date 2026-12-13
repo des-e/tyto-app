@@ -47,7 +47,7 @@
 	"downloadModel": "Descarregar model",
 	"downloadModelsLink": "Descarregar models",
 	"downloadComplete": "Descàrrega completada",
-	"downloadDiarizeModel": "La diarització de veu requereix un model (~25MB). Vols descarregar-lo ara?",
+	"downloadDiarizeModel": "La diarització de veu requereix un model (~106MB). Vols descarregar-lo ara?",
 	"downloading": "Descarregant... {progress}%",
 	"downloadingDiarizeModel": "Descarregant el model de diarització...",
 	"downloadingAiModels": "Descarregant models d'IA...",

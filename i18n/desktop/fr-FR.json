@@ -47,7 +47,7 @@
 	"downloadModel": "Télécharger le modèle",
 	"downloadModelsLink": "Télécharger les modèles",
 	"downloadComplete": "Téléchargement terminé",
-	"downloadDiarizeModel": "La diarisation des locuteurs nécessite un modèle (~25 Mo). Le télécharger maintenant ?",
+	"downloadDiarizeModel": "La diarisation des locuteurs nécessite un modèle (~106 Mo). Le télécharger maintenant ?",
 	"downloading": "Téléchargement... {progress} %",
 	"downloadingDiarizeModel": "Téléchargement du modèle de diarisation...",
 	"downloadingAiModels": "Téléchargement de modèles d'IA...",

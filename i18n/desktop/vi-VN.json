@@ -47,7 +47,7 @@
 	"downloadModel": "Tải xuống model",
 	"downloadModelsLink": "Tải xuống các mô hình",
 	"downloadComplete": "Đã tải xong",
-	"downloadDiarizeModel": "Phân tách người nói cần một mô hình (~25MB). Tải ngay bây giờ?",
+	"downloadDiarizeModel": "Phân tách người nói cần một mô hình (~106MB). Tải ngay bây giờ?",
 	"downloading": "Đang tải xuống... {progress}%",
 	"downloadingDiarizeModel": "Đang tải mô hình phân tách người nói...",
 	"downloadingAiModels": "Đang tải xuống mô hình AI...",

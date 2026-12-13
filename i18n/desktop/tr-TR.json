@@ -47,7 +47,7 @@
 	"downloadModel": "Modeli indirin",
 	"downloadModelsLink": "Modelleri İndirin",
 	"downloadComplete": "İndirme tamamlandı",
-	"downloadDiarizeModel": "Konuşmacı ayrımı için bir model (~25MB) gerekiyor. Şimdi indirilsin mi?",
+	"downloadDiarizeModel": "Konuşmacı ayrımı için bir model (~106MB) gerekiyor. Şimdi indirilsin mi?",
 	"downloading": "İndiriliyor... {progress}%",
 	"downloadingDiarizeModel": "Konuşmacı ayrımı modeli indiriliyor…",
 	"downloadingAiModels": "AI modellerini indiriliyor...",

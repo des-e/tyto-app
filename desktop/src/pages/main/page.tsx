@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { m } from '~/paraglide/messages.js'
+import { useModelGates } from '~/providers/model-gates'
 import { UpdaterContext } from '~/providers/updater'
 import Layout, { SIDEBAR_STORAGE_KEY, TOGGLE_SIDEBAR_EVENT } from '~/components/layout'
 import IdleHero from './components/idle-hero'
@@ -136,10 +137,31 @@ function UpdatePromptGate() {
 	return null
 }
 
+/**
+ * Once per launch, on this screen with a model chosen and nothing running: if speakers are on but
+ * their model is missing (0.4.0 replaced it), offer the download here rather than at the next
+ * transcription, which could only switch speakers off.
+ */
+function DiarizeModelGate() {
+	const { mode, recording, preference } = useSession()
+	const { offerDiarizeModel } = useModelGates()
+	const offered = useRef(false)
+	const ready = Boolean(preference.modelPath) && preference.diarizeEnabled && mode === 'idle' && !recording.isRecording
+
+	useEffect(() => {
+		if (!ready || offered.current) return
+		offered.current = true
+		void offerDiarizeModel()
+	}, [ready, offerDiarizeModel])
+
+	return null
+}
+
 export default function MainPage() {
 	return (
 		<SessionProvider>
 			<UpdatePromptGate />
+			<DiarizeModelGate />
 			<Shell />
 		</SessionProvider>
 	)

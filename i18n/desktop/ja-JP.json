@@ -47,7 +47,7 @@
 	"downloadModel": "モデルをダウンロード",
 	"downloadModelsLink": "モデルをダウンロード",
 	"downloadComplete": "ダウンロードが完了しました",
-	"downloadDiarizeModel": "話者分離にはモデル（約25MB）が必要です。今すぐダウンロードしますか？",
+	"downloadDiarizeModel": "話者分離にはモデル（約106MB）が必要です。今すぐダウンロードしますか？",
 	"downloading": "ダウンロード中... {progress}%",
 	"downloadingDiarizeModel": "話者分離モデルをダウンロード中...",
 	"downloadingAiModels": "AIモデルをダウンロード中...",

@@ -47,7 +47,7 @@
 	"downloadModel": "Pobierz model",
 	"downloadModelsLink": "Pobierz modele",
 	"downloadComplete": "Pobieranie zakończone",
-	"downloadDiarizeModel": "Rozpoznawanie mówców wymaga modelu (~25 MB). Pobrać teraz?",
+	"downloadDiarizeModel": "Rozpoznawanie mówców wymaga modelu (~106 MB). Pobrać teraz?",
 	"downloading": "Pobieranie... {progress}%",
 	"downloadingDiarizeModel": "Pobieranie modelu rozpoznawania mówców...",
 	"downloadingAiModels": "Pobieranie modeli AI...",
